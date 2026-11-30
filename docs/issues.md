@@ -26,7 +26,8 @@ note: to design dashboards that minimal, modern, and user friendly. use the insp
 - UI/UX design issue: how is it that a bootcamp card has 2 buttons that are not really what are needed on the cards? the cards have "view sessions" and "track progress" buttons which are not needed for the student since  
 - in the student dashboard, what's the use of attendance quick check-in? the attendance per session, so to which session is that cards input filled sending to? remove it entirely from the dashboard since attendance must be per session, so the attendance checkin should be inside a session of a bootcamp.
 - No direct smooth linking between bootcamps and sessions. currently both are like 2 islands
-- what's the use of the attendance pin verification shortcut
+- what's the use of the attendance pin verification shortcut if it can't filter which session the attendance is for? either add a filter for the active sessions or remove the shortcut card entirely.
+
 
 ### super admin
 
