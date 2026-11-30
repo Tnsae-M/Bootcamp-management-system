@@ -200,21 +200,21 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
 
 ## 7. What the Next Session Can Focus On
 
-1. **Backend TypeScript Migration (ADR-0014):**
+1. **Execute UI/UX Improvement Plan (Phase 1–3) & Manual Issues (`docs/issues.md`):**
+   - **Phase 1 (Tokens):** Refine CSS variables in `src/index.css` (neutral dark surfaces, un-tinted soft shadows, 8px default radius).
+   - **Phase 2 (Tier 1 Base Controls):** Polish `Button`, `Card`, `Input`, and `Modal` recipes; implement `asChild` support (via Radix `Slot`) in `components/ui/button.tsx` or remove `asChild` from callers (`LandingPage`, `NotFoundPage`, `ResetPasswordPage`, `InstructorResources`, `InstructorSubmissions`, `StudentResources`) to eliminate the React DOM warning and 12 `tsc` errors.
+   - **Phase 3 (Tier 2 Primitives):** Polish `StatusBadge`, `StatGrid` (minimal cards: title, value, icon only — drop descriptions), and `PageHeader` in sentence case.
+   - **Navbar & Toast Fixes (`docs/issues.md`):** Add proper outer wrapper styling to `Navbar`, and configure auto-dismiss `duration` on `<Toaster />` (Sonner).
+   - **Student Dashboard & Bootcamp Card Cleanup (`docs/issues.md`):** Remove redundant `"View Sessions"` and `"Track Progress"` buttons from student bootcamp cards, and remove the standalone Quick Attendance Check-in card from `StudentDashboard.tsx` (keep PIN check-in per-session). Reference `docs/image` ("ui ux inspiration") for minimal dashboard layout.
+2. **End-to-End Interactive Verification:**
+   - Test flows live across roles (Guest apply $\rightarrow$ Admin approve $\rightarrow$ Student PIN attendance with `749201` $\rightarrow$ Instructor grade submission $\rightarrow$ Induction leaderboard) and verify ADR-0012 silent refresh across page reloads.
+3. **Backend TypeScript Migration (ADR-0014):**
    - Add `typescript`, `ts-node`/`tsx`, `@types/node`, `@types/express`, `@types/cookie-parser`, `@types/cors`, `@types/bcryptjs`, `@types/jsonwebtoken` as dev dependencies.
    - Add `tsconfig.json` targeting `ESNext`/`NodeNext` modules with `strict: true`, `outDir: dist`, and path aliases matching the frontend conventions.
    - Rename all `src/**/*.js` → `.ts` and `tests/**/*.js` → `.ts`; replace `require`/`module.exports` with ES module `import`/`export`.
    - Replace inline JSDoc type comments with proper TypeScript interfaces/types; leverage Prisma-generated types (`import type { User, Bootcamp, … } from '@prisma/client'`) as the canonical entity shapes across all service and controller layers.
    - Update `package.json` scripts: `"dev": "tsx watch src/server.ts"`, `"build": "tsc"`, `"start": "node dist/server.js"`.
    - Ensure all 102 backend tests continue to pass under Vitest with TypeScript source.
-2. **Execute UI/UX Improvement Plan (Phase 1–3) & Manual Issues (`docs/issues.md`):**
-   - **Phase 1 (Tokens):** Refine CSS variables in `src/index.css` (neutral dark surfaces, un-tinted soft shadows, 8px default radius).
-   - **Phase 2 (Tier 1 Base Controls):** Polish `Button`, `Card`, `Input`, and `Modal` recipes; implement `asChild` support (via Radix `Slot`) in `components/ui/button.tsx` or remove `asChild` from callers (`LandingPage`, `NotFoundPage`, `ResetPasswordPage`, `InstructorResources`, `InstructorSubmissions`, `StudentResources`) to eliminate the React DOM warning and 12 `tsc` errors.
-   - **Phase 3 (Tier 2 Primitives):** Polish `StatusBadge`, `StatGrid` (minimal cards: title, value, icon only — drop descriptions), and `PageHeader` in sentence case.
-   - **Navbar & Toast Fixes (`docs/issues.md`):** Add proper outer wrapper styling to `Navbar`, and configure auto-dismiss `duration` on `<Toaster />` (Sonner).
-   - **Student Dashboard & Bootcamp Card Cleanup (`docs/issues.md`):** Remove redundant `"View Sessions"` and `"Track Progress"` buttons from student bootcamp cards, and remove the standalone Quick Attendance Check-in card from `StudentDashboard.tsx` (keep PIN check-in per-session). Reference `docs/image` ("ui ux inspiration") for minimal dashboard layout.
-3. **End-to-End Interactive Verification:**
-   - Test flows live across roles (Guest apply $\rightarrow$ Admin approve $\rightarrow$ Student PIN attendance with `749201` $\rightarrow$ Instructor grade submission $\rightarrow$ Induction leaderboard).
 4. **Deployment Preparation:**
    - Dockerfile creation/review, production environment variable validation, and CI/CD check scripts.
 
