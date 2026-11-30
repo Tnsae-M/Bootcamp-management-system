@@ -1,5 +1,6 @@
 import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit';
 import { authService } from '../../services/auth.service';
+import { setAccessToken } from '../../api/client';
 import type { User } from '../../types';
 
 interface AuthState {
@@ -39,14 +40,13 @@ const removeStorageItem = (key: string): void => {
   }
 };
 
-const rawToken = getStorageItem('token');
-const token = rawToken && rawToken !== 'null' && rawToken !== 'undefined' ? rawToken : null;
 const activeRole = getStorageItem('activeRole');
 
+// Access token lives in memory only (ADR-0012); page reloads re-hydrate via httpOnly refresh cookie
 const initialState: AuthState = {
   user: null,
-  token,
-  isAuthenticated: !!token,
+  token: null,
+  isAuthenticated: false,
   loading: false,
   error: null,
   activeRole,
@@ -115,7 +115,7 @@ const authSlice = createSlice({
     setToken: (state, action: PayloadAction<string>) => {
       state.token = action.payload;
       state.isAuthenticated = true;
-      setStorageItem('token', action.payload);
+      setAccessToken(action.payload);
     },
   },
   extraReducers: (builder) => {
@@ -135,7 +135,7 @@ const authSlice = createSlice({
           state.isAuthenticated = true;
           state.user = user;
           state.token = accessToken;
-          setStorageItem('token', accessToken);
+          setAccessToken(accessToken);
 
           if (!state.activeRole) {
             state.activeRole = getHighestRole(user.roles);
@@ -162,7 +162,7 @@ const authSlice = createSlice({
           state.isAuthenticated = true;
           state.user = user;
           state.token = accessToken;
-          setStorageItem('token', accessToken);
+          setAccessToken(accessToken);
 
           if (!state.activeRole) {
             state.activeRole = getHighestRole(user.roles);
@@ -192,7 +192,7 @@ const authSlice = createSlice({
         state.isAuthenticated = false;
         state.user = null;
         state.token = null;
-        removeStorageItem('token');
+        setAccessToken(null);
         removeStorageItem('activeRole');
       })
       // Logout
@@ -202,6 +202,7 @@ const authSlice = createSlice({
         state.isAuthenticated = false;
         state.activeRole = null;
         state.isInitializing = false;
+        setAccessToken(null);
       });
   },
 });

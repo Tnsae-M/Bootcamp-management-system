@@ -2,6 +2,15 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
+// In-memory access token storage per ADR-0012 (never persisted to localStorage)
+let inMemoryAccessToken: string | null = null;
+
+export const getAccessToken = (): string | null => inMemoryAccessToken;
+
+export const setAccessToken = (token: string | null): void => {
+  inMemoryAccessToken = token;
+};
+
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
@@ -27,10 +36,10 @@ const processQueue = (error: any, token: string | null = null) => {
   failedQueue = [];
 };
 
-// Request Interceptor: Attach Bearer Access Token
+// Request Interceptor: Attach Bearer Access Token from memory (ADR-0012)
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const token = localStorage.getItem('token');
+    const token = getAccessToken();
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -83,7 +92,7 @@ apiClient.interceptors.response.use(
         throw new Error('Refresh token rejected');
       }
 
-      localStorage.setItem('token', newAccessToken);
+      setAccessToken(newAccessToken);
       apiClient.defaults.headers.common.Authorization = `Bearer ${newAccessToken}`;
 
       processQueue(null, newAccessToken);
@@ -94,7 +103,8 @@ apiClient.interceptors.response.use(
       return apiClient(originalRequest);
     } catch (refreshErr) {
       processQueue(refreshErr, null);
-      localStorage.removeItem('token');
+      setAccessToken(null);
+      delete apiClient.defaults.headers.common.Authorization;
       localStorage.removeItem('activeRole');
       window.dispatchEvent(new Event('auth:logout'));
       return Promise.reject(refreshErr);

@@ -2,7 +2,7 @@
 
 **Generated:** 2026-11-28  
 **Project Workspace:** `c:/_web_dev_files/CSEC-DEV/csec-astu-bms-project`  
-**Current State:** Backend 100% migrated to PostgreSQL & Prisma with legacy Mongoose completely removed (all 16 `*.model.js` files deleted); backend test suite 100% green (102/102) and frontend unit tests green (13/13). **Priority 1 (ADR-0015 & ADR-0016 API contract remediation) is complete:** all frontend service route mismatches and broken call sites are fixed (`0` API/service `tsc` errors remaining; only 12 `Button` `asChild` prop errors remain), `inductionService` is added, `DELETE /groups/:id/members/:userId` is implemented, backend `authGuard`/`roleGuard` casing is standardized, and redundant backend route aliases are removed. Remaining open items: `localStorage` token storage audit vs. ADR-0012, Backend TypeScript migration (ADR-0014), and UI/UX polish (`docs/issues.md` & `docs/ui-ux-improvement-plan.md`).
+**Current State:** Backend 100% migrated to PostgreSQL & Prisma with legacy Mongoose completely removed (all 16 `*.model.js` files deleted); backend test suite 100% green (102/102) and frontend unit tests green (13/13). **Priority 1 (ADR-0015 & ADR-0016 API contract remediation) and ADR-0012 Security/Auth Audit are complete:** all frontend service route mismatches and broken call sites are fixed (`0` API/service/auth `tsc` errors remaining; only 12 `Button` `asChild` prop errors remain), `inductionService` is added, `DELETE /groups/:id/members/:userId` is implemented, backend `authGuard`/`roleGuard` casing is standardized, redundant backend route aliases are removed, and access tokens are stored strictly in memory (never `localStorage`). Remaining open items: Backend TypeScript migration (ADR-0014), UI/UX polish (`docs/issues.md` & `docs/ui-ux-improvement-plan.md`), E2E verification, and deployment prep.
 
 ---
 
@@ -192,29 +192,30 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
     - Aligned `resourcesService` and `projectsService` in `services/index.ts`, replaced `notificationsService.markAllAsRead` dead route with `markAsRead` fan-out, and added `inductionService`.
     - Added `DELETE /api/groups/:id/members/:userId` (`group.service.js`, `group.controller.js`, `group.routes.js`) and re-enabled `groupsService.removeMember`.
     - Added missing `authGuard` on `division.route.js`, standardized `roleGuard` strings to uppercase (`division.route.js`, `report.route.js`, `resource.routes.js`, `project.routes.js`), and removed redundant backend aliases (`POST /attendance/`, `POST /enrollments/`, `GET /auth/verify/:token`, `POST /divisions/:divisionId/bootcamps`).
+12. **ADR-0012 Security / Auth Audit Completed (2026-11-30):**
+    - Removed all `localStorage` access token reads/writes from `frontend/src/api/client.ts`, `authSlice.ts`, and `auth.service.ts`.
+    - Access tokens are now stored strictly in module-level memory (`getAccessToken` / `setAccessToken` in `client.ts`) and Redux state, while page reloads re-hydrate via the `httpOnly` `refreshToken` cookie on `POST /api/auth/refresh`.
 
 ---
 
 ## 7. What the Next Session Can Focus On
 
-1. **Security / Auth Audit (ADR-0012):**
-   - Audit `localStorage` access token storage in `frontend/src/api/client.ts` and `authSlice.ts` vs. ADR-0012 (in-memory access token + `httpOnly` refresh cookie).
-2. **Backend TypeScript Migration (ADR-0014):**
+1. **Backend TypeScript Migration (ADR-0014):**
    - Add `typescript`, `ts-node`/`tsx`, `@types/node`, `@types/express`, `@types/cookie-parser`, `@types/cors`, `@types/bcryptjs`, `@types/jsonwebtoken` as dev dependencies.
    - Add `tsconfig.json` targeting `ESNext`/`NodeNext` modules with `strict: true`, `outDir: dist`, and path aliases matching the frontend conventions.
    - Rename all `src/**/*.js` → `.ts` and `tests/**/*.js` → `.ts`; replace `require`/`module.exports` with ES module `import`/`export`.
    - Replace inline JSDoc type comments with proper TypeScript interfaces/types; leverage Prisma-generated types (`import type { User, Bootcamp, … } from '@prisma/client'`) as the canonical entity shapes across all service and controller layers.
    - Update `package.json` scripts: `"dev": "tsx watch src/server.ts"`, `"build": "tsc"`, `"start": "node dist/server.js"`.
    - Ensure all 102 backend tests continue to pass under Vitest with TypeScript source.
-3. **Execute UI/UX Improvement Plan (Phase 1–3) & Manual Issues (`docs/issues.md`):**
+2. **Execute UI/UX Improvement Plan (Phase 1–3) & Manual Issues (`docs/issues.md`):**
    - **Phase 1 (Tokens):** Refine CSS variables in `src/index.css` (neutral dark surfaces, un-tinted soft shadows, 8px default radius).
    - **Phase 2 (Tier 1 Base Controls):** Polish `Button`, `Card`, `Input`, and `Modal` recipes; implement `asChild` support (via Radix `Slot`) in `components/ui/button.tsx` or remove `asChild` from callers (`LandingPage`, `NotFoundPage`, `ResetPasswordPage`, `InstructorResources`, `InstructorSubmissions`, `StudentResources`) to eliminate the React DOM warning and 12 `tsc` errors.
    - **Phase 3 (Tier 2 Primitives):** Polish `StatusBadge`, `StatGrid` (minimal cards: title, value, icon only — drop descriptions), and `PageHeader` in sentence case.
    - **Navbar & Toast Fixes (`docs/issues.md`):** Add proper outer wrapper styling to `Navbar`, and configure auto-dismiss `duration` on `<Toaster />` (Sonner).
    - **Student Dashboard & Bootcamp Card Cleanup (`docs/issues.md`):** Remove redundant `"View Sessions"` and `"Track Progress"` buttons from student bootcamp cards, and remove the standalone Quick Attendance Check-in card from `StudentDashboard.tsx` (keep PIN check-in per-session). Reference `docs/image` ("ui ux inspiration") for minimal dashboard layout.
-4. **End-to-End Interactive Verification:**
+3. **End-to-End Interactive Verification:**
    - Test flows live across roles (Guest apply $\rightarrow$ Admin approve $\rightarrow$ Student PIN attendance with `749201` $\rightarrow$ Instructor grade submission $\rightarrow$ Induction leaderboard).
-5. **Deployment Preparation:**
+4. **Deployment Preparation:**
    - Dockerfile creation/review, production environment variable validation, and CI/CD check scripts.
 
 ---

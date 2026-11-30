@@ -1,4 +1,4 @@
-import apiClient from '../api/client';
+import apiClient, { setAccessToken } from '../api/client';
 import { AuthResponse, User } from '../types';
 
 export const authService = {
@@ -21,7 +21,7 @@ export const authService = {
     try {
       await apiClient.post('/auth/logout');
     } finally {
-      localStorage.removeItem('token');
+      setAccessToken(null);
       localStorage.removeItem('activeRole');
     }
   },
