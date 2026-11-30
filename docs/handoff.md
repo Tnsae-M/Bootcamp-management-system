@@ -2,7 +2,7 @@
 
 **Generated:** 2026-11-28  
 **Project Workspace:** `c:/_web_dev_files/CSEC-DEV/csec-astu-bms-project`  
-**Current State:** Backend 100% migrated to PostgreSQL & Prisma with legacy Mongoose completely removed (all 16 `*.model.js` files deleted); backend test suite 100% green (102/102) and frontend unit tests green (13/13). **ADR-0015 & ADR-0016 API contract audit completed:** 12 initial 404 mismatches fixed, plus `StudentSessions.tsx`, `StudentTasks.tsx`, `tasks.service.ts`, and `feedbackService` (`services/index.ts`) fixed and verified. **7 TypeScript call-site errors** remain across 5 frontend files (`attendanceSlice.ts`, `InstructorAttendance.tsx`, `InstructorDashboard.tsx`, `InstructorGroups.tsx`, `InstructorSubmissions.tsx`) plus `asChild` `Button` prop errors. `resourcesService`, `projectsService`, and `notificationsService.markAllAsRead` in `services/index.ts` still need route alignment per ADR-0016, and `induction.service.ts` is not yet created.
+**Current State:** Backend 100% migrated to PostgreSQL & Prisma with legacy Mongoose completely removed (all 16 `*.model.js` files deleted); backend test suite 100% green (102/102) and frontend unit tests green (13/13). **Priority 1 (ADR-0015 & ADR-0016 API contract remediation) is complete:** all frontend service route mismatches and broken call sites are fixed (`0` API/service `tsc` errors remaining; only 12 `Button` `asChild` prop errors remain), `inductionService` is added, `DELETE /groups/:id/members/:userId` is implemented, backend `authGuard`/`roleGuard` casing is standardized, and redundant backend route aliases are removed. Remaining open items: `localStorage` token storage audit vs. ADR-0012, Backend TypeScript migration (ADR-0014), and UI/UX polish (`docs/issues.md` & `docs/ui-ux-improvement-plan.md`).
 
 ---
 
@@ -187,18 +187,18 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
     - `tasks.service.ts` — Fixed `getTasks()` query parameters from `bootcamp` / `session` to `bootcampId` / `type` to match `task.controller.js`.
     - `services/index.ts` (`feedbackService`) — Aligned `getFeedback` (`GET /feedback/session/${sessionId}`), `submitFeedback` (`POST /feedback/session` with `{ sessionId, ...payload }`), and added `submitPeerReview` (`POST /feedback/peer-review`).
     - Documented remaining contract mismatches, redundant backend aliases, and dead endpoints in [docs/adr/0016-api-contract-audit-and-cleanup.md](docs/adr/0016-api-contract-audit-and-cleanup.md).
+11. **Priority 1 API Contract Remediation Completed (2026-11-28):**
+    - Fixed all remaining broken frontend call sites (`attendanceSlice.ts`, `InstructorAttendance.tsx`, `InstructorDashboard.tsx`, `InstructorSubmissions.tsx`, `InstructorGroups.tsx`).
+    - Aligned `resourcesService` and `projectsService` in `services/index.ts`, replaced `notificationsService.markAllAsRead` dead route with `markAsRead` fan-out, and added `inductionService`.
+    - Added `DELETE /api/groups/:id/members/:userId` (`group.service.js`, `group.controller.js`, `group.routes.js`) and re-enabled `groupsService.removeMember`.
+    - Added missing `authGuard` on `division.route.js`, standardized `roleGuard` strings to uppercase (`division.route.js`, `report.route.js`, `resource.routes.js`, `project.routes.js`), and removed redundant backend aliases (`POST /attendance/`, `POST /enrollments/`, `GET /auth/verify/:token`, `POST /divisions/:divisionId/bootcamps`).
 
 ---
 
 ## 7. What the Next Session Can Focus On
 
-1. **Complete ADR-0015 & ADR-0016 Remediation (Route & Service Alignment):**
-   - **Update Remaining Frontend Call Sites (7 `tsc --noEmit` errors across 5 files):**
-     - `attendanceSlice.ts`, `InstructorAttendance.tsx`: replace `getRecords` with `getMyAttendance` / `getSessionAttendance`, and update `overrideAttendance` in `InstructorAttendance.tsx` to pass `{ sessionId, userId, status, overrideNote }`.
-     - `InstructorDashboard.tsx`, `InstructorSubmissions.tsx`: replace `getSubmissions` with `getMySubmissions` / `getSubmissionsByTask`.
-     - `InstructorGroups.tsx`: handle commented-out `removeMember` (or add `DELETE /groups/:id/members/:userId` on backend).
-   - **Fix `services/index.ts` & Missing Services:** Align `resourcesService` (`GET/POST /resources/session/:sessionId`), `projectsService` (`GET /projects/bootcamp/:bootcampId`, `POST /projects`), remove or implement `notificationsService.markAllAsRead`, and create `induction.service.ts`.
-   - **Backend Guard & Cleanup Fixes:** Add `authGuard` to `division.route.js`, standardize `roleGuard` string casing (`"super admin"` → `"SUPER_ADMIN"`), remove redundant route aliases listed in ADR-0016, and audit `localStorage` token storage vs ADR-0012.
+1. **Security / Auth Audit (ADR-0012):**
+   - Audit `localStorage` access token storage in `frontend/src/api/client.ts` and `authSlice.ts` vs. ADR-0012 (in-memory access token + `httpOnly` refresh cookie).
 2. **Backend TypeScript Migration (ADR-0014):**
    - Add `typescript`, `ts-node`/`tsx`, `@types/node`, `@types/express`, `@types/cookie-parser`, `@types/cors`, `@types/bcryptjs`, `@types/jsonwebtoken` as dev dependencies.
    - Add `tsconfig.json` targeting `ESNext`/`NodeNext` modules with `strict: true`, `outDir: dist`, and path aliases matching the frontend conventions.
