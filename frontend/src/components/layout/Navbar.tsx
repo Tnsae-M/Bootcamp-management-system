@@ -76,7 +76,7 @@ function Navbar({ onMenuClick, sidebarCollapsed }: NavbarProps) {
   return (
     <header
       className={cn(
-        'fixed top-0 right-0 z-20 flex h-16 items-center gap-3 border-b border-[var(--border)] bg-[var(--background)] px-4 transition-[left] duration-200',
+        'fixed top-0 right-0 z-20 flex h-16 items-center gap-3 border-b border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-sm shadow-xs px-4 md:px-6 transition-[left] duration-200',
         // Push navbar right to account for sidebar width on desktop
         sidebarCollapsed ? 'lg:left-[60px]' : 'lg:left-64',
         'left-0'

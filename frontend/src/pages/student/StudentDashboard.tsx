@@ -5,26 +5,20 @@ import {
   Calendar,
   CheckSquare,
   TrendingUp,
-  KeyRound,
-  Loader2,
   Clock,
   Layers,
   ArrowRight,
-  Send,
-  AlertCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { enrollmentsService } from '@/services/enrollments.service';
 import { sessionsService } from '@/services/sessions.service';
 import { tasksService } from '@/services/tasks.service';
-import { attendanceService } from '@/services/attendance.service';
 import { Enrollment, Session, Task } from '@/types';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatGrid, StatItem } from '@/components/common/StatGrid';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function StudentDashboard() {
@@ -34,11 +28,6 @@ export default function StudentDashboard() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
-
-  // Attendance PIN submit state
-  const [pinCode, setPinCode] = useState('');
-  const [submittingPin, setSubmittingPin] = useState(false);
-  const [pinError, setPinError] = useState<string | null>(null);
 
   useEffect(() => {
     loadDashboardData();
@@ -65,30 +54,6 @@ export default function StudentDashboard() {
       toast.error('Failed to load student dashboard metrics');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handlePinSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPinError(null);
-
-    const trimmed = pinCode.trim();
-    if (!trimmed) {
-      setPinError('Attendance PIN is required');
-      return;
-    }
-
-    setSubmittingPin(true);
-    try {
-      await attendanceService.submitCode({ code: trimmed });
-      toast.success('Attendance recorded successfully! Session marked as present.');
-      setPinCode('');
-    } catch (err: any) {
-      const msg = err.response?.data?.message || 'Invalid or expired attendance PIN.';
-      setPinError(msg);
-      toast.error(msg);
-    } finally {
-      setSubmittingPin(false);
     }
   };
 
@@ -129,82 +94,9 @@ export default function StudentDashboard() {
       {/* Top Stat Grid */}
       <StatGrid stats={stats} cols={4} />
 
-      {/* Main Grid: Attendance PIN + Active Bootcamps */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Attendance PIN Check-in Box */}
-        <div className="lg:col-span-5">
-          <Card className="border-[var(--border)] shadow-xs h-full flex flex-col justify-between">
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-2">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)]">
-                  <KeyRound className="h-5 w-5" />
-                </div>
-                <div>
-                  <CardTitle className="text-base font-bold">Quick Attendance Check-in</CardTitle>
-                  <CardDescription className="text-xs text-[var(--muted-foreground)]">
-                    Enter the time-sensitive code provided by your instructor
-                  </CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-
-            <CardContent className="space-y-3">
-              <form onSubmit={handlePinSubmit} className="space-y-3">
-                {pinError && (
-                  <div className="flex items-center gap-2 rounded-lg border border-red-500/20 bg-red-500/10 p-2.5 text-xs text-red-600 dark:text-red-400">
-                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                    <span>{pinError}</span>
-                  </div>
-                )}
-
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="Enter 6-digit PIN..."
-                    value={pinCode}
-                    onChange={(e) => {
-                      setPinCode(e.target.value);
-                      if (pinError) setPinError(null);
-                    }}
-                    maxLength={10}
-                    className="font-mono text-center tracking-widest uppercase font-bold"
-                    disabled={submittingPin}
-                  />
-                  <Button type="submit" disabled={submittingPin} className="shrink-0">
-                    {submittingPin ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <>
-                        <Send className="mr-1 h-3.5 w-3.5" />
-                        Check-in
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </form>
-
-              <p className="text-[11px] text-[var(--muted-foreground)] leading-relaxed">
-                PIN windows typically remain valid for 10-15 minutes after session initiation. Check-in directly
-                updates your attendance integrity signal.
-              </p>
-            </CardContent>
-
-            <CardFooter className="pt-2 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-full text-xs"
-                onClick={() => navigate('/dashboard/student/sessions')}
-              >
-                View Full Attendance History
-                <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-              </Button>
-            </CardFooter>
-          </Card>
-        </div>
-
-        {/* Enrolled Bootcamps Card */}
-        <div className="lg:col-span-7">
-          <Card className="border-[var(--border)] shadow-xs h-full flex flex-col justify-between">
+      {/* Active Bootcamps */}
+      <div>
+        <Card className="border-[var(--border)] shadow-xs h-full flex flex-col justify-between">
             <CardHeader className="pb-3 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-base font-bold">My Enrolled Bootcamps</CardTitle>
@@ -277,7 +169,6 @@ export default function StudentDashboard() {
               <span>Track multi-signal metrics for active cohorts under the Progress portal.</span>
             </CardFooter>
           </Card>
-        </div>
       </div>
 
       {/* Lower Row: Upcoming Sessions & Pending Tasks */}

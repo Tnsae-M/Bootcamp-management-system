@@ -59,11 +59,6 @@ function StatGrid({ stats, className, cols = 4 }: StatGridProps) {
                     </span>
                   </div>
                 )}
-                {stat.description && (
-                  <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
-                    {stat.description}
-                  </p>
-                )}
               </div>
               {stat.icon && (
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)]">

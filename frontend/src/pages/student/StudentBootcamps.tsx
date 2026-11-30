@@ -5,17 +5,13 @@ import {
   Calendar,
   Layers,
   Award,
-  Users,
-  ArrowRight,
-  Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { enrollmentsService } from '@/services/enrollments.service';
 import { Enrollment } from '@/types';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusBadge } from '@/components/common/StatusBadge';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -127,25 +123,6 @@ export default function StudentBootcamps() {
                     </div>
                   )}
                 </CardContent>
-
-                <CardFooter className="pt-3 border-t border-[var(--border)] flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1 text-xs"
-                    onClick={() => navigate('/dashboard/student/sessions')}
-                  >
-                    View Sessions
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="flex-1 text-xs"
-                    onClick={() => navigate('/dashboard/student/progress')}
-                  >
-                    Track Progress
-                    <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-                  </Button>
-                </CardFooter>
               </Card>
             );
           })}
