@@ -77,6 +77,11 @@ Following the initial route alignment fixes in ADR-0015, manual testing and a fu
 | `GET /api/resources/:id/download` | Missing `downloadResource` in `resourcesService` |
 | `GET /api/induction/leaderboard/:bootcampId`, `POST /api/induction/decide` | Missing `induction.service.ts` (needed for Admin Induction UI) |
 
+#### D. Missing UI Consumers / Self-Service Endpoints (`docs/issues.md`, 2026-12-01)
+
+- **Guest Profile Self-Edit (`GuestProfile.tsx`):** Currently only supports changing password; needs per-field profile editing (`fullName`, `telegramUsername`, `email`, etc.) wired to a self-update endpoint (e.g. `PUT /api/users/:id` self-check or `PATCH /api/auth/me`).
+- **Admin Division & Bootcamp Card Actions (`AdminDivisions.tsx`, `AdminBootcamps.tsx`):** `PUT /api/divisions/:id` and `DELETE /api/divisions/:id` exist on the backend without UI consumers, and `AdminBootcamps.tsx` cards only expose lifecycle status transitions (no edit/delete/detail actions).
+
 ---
 
 ### 3. Backend Guard Misconfigurations Blocking Valid Calls

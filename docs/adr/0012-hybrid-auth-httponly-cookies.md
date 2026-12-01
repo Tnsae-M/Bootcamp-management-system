@@ -34,4 +34,9 @@ The CSEC-ASTU Bootcamp Management System manages sensitive student academic stan
 2. Silent background token refresh intercepts 401s and hits `/api/auth/refresh` without needing to pass the refresh token in the body.
 3. Logout dispatches `POST /api/auth/logout` to clear the cookie and resets client Redux state.
 
+### Implementation Note: Startup `401` Console Noise (2026-12-01)
+
+`App.tsx` unconditionally dispatches `fetchCurrentUser()` (`GET /api/auth/me`) on initial mount. For unauthenticated visitors, `GET /api/auth/me` returns `401 Unauthorized`, which triggers the Axios 401 interceptor to call `POST /api/auth/refresh`, which also returns `401` when no `httpOnly` refresh cookie is present. To eliminate spurious `401` errors in browser DevTools on public/login routes, bootstrap auth via `POST /api/auth/refresh` directly (or gate startup hydration on a non-sensitive client `hasSession` hint set at login and cleared at logout).
+
+
 

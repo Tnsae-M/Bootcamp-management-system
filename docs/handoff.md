@@ -35,6 +35,7 @@ Consult the ratified ADR documents:
 - [ADR-0014: Backend TypeScript Migration](docs/adr/0014-backend-typescript-migration.md) — Complete migration of all backend source files from JavaScript (`.js`) to TypeScript (`.ts`/`.tsx`) for end-to-end type safety, shared type contracts with the frontend, improved IDE intellisense, and elimination of runtime type errors across all modules (`auth`, `users`, `bootcamps`, `sessions`, `attendance`, `enrollments`, `tasks`, `submissions`, `progress`, `reports`, `groups`, `resources`, `audit`). Prisma-generated types serve as the single source of truth for all database entity shapes.
 - [ADR-0015: Frontend ↔ Backend Route Alignment Audit](docs/adr/0015-frontend-backend-route-alignment-audit.md) — Full cross-reference of every frontend service call against every registered backend route. Identified 12 guaranteed 404 routes (wrong method, wrong path, non-existent endpoint), 6 missing frontend service files (progress, resources, notifications, audit, feedback, induction), 4 role-guard string case mismatches, and an ADR-0012 violation where the access token is persisted to `localStorage` instead of kept in memory.
 - [ADR-0016: API Contract Audit & Endpoint Cleanup](docs/adr/0016-api-contract-audit-and-cleanup.md) — Follow-up contract audit classifying broken 404 endpoints that need replacing (`resourcesService`, `projectsService`), redundant backend aliases not needed (`POST /attendance/`, `POST /enrollments/`, `GET /auth/verify/:token`, `POST /divisions/:divisionId/bootcamps`), dead frontend methods (`notificationsService.markAllAsRead`), and missing `authGuard` / lowercase `roleGuard` issues.
+- [ADR-0017: Scoped Role Assignment & Instructor Visibility](docs/adr/0017-scoped-role-assignment-and-instructor-visibility.md) — Proposed remediation for `user.service.js` ignoring role updates, `normalizeRoles` casing mismatch, missing ADR-0005 `scopeType`/`scopeId` in `AdminUsers.tsx`, and unscoped instructor sessions/tasks/attendance views.
 - [UI/UX Improvement Plan (Livery-Adapted)](docs/ui-ux-improvement-plan.md) — Structure, motion, 8px radii, 4px grid, and direct voice adapted from Udemy design kit while preserving CSEC-ASTU brand colors (`#2563eb` / `#3b82f6`).
 
 ---
@@ -197,7 +198,7 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
     - Access tokens are now stored strictly in module-level memory (`getAccessToken` / `setAccessToken` in `client.ts`) and Redux state, while page reloads re-hydrate via the `httpOnly` `refreshToken` cookie on `POST /api/auth/refresh`.
 13. **UI/UX & `docs/issues.md` Fixes Completed (2026-11-30):**
     - `components/ui/button.tsx` — Added `Slot.Root` from `radix-ui` and fixed `aschild` → `asChild`, resolving all 12 `tsc` errors and React DOM warnings (`tsc --noEmit`: 0 errors; `vite build`: passing).
-    - `main.tsx` — Configured `duration={4000}` on Sonner `<Toaster />` for automatic toast dismissal.
+    - `main.tsx` — Configured `duration={4000}` on Sonner `<Toaster />` for automatic toast dismissal (`closeButton` still needs removal if `×` button is unwanted).
     - `components/common/StatGrid.tsx` — Removed description text from stat cards for minimal overview cards (title, value, icon).
     - `components/layout/Navbar.tsx` — Added distinct bar styling (`bg-[var(--card)]/95 backdrop-blur-sm shadow-xs px-4 md:px-6`).
     - `index.css` — Set `--radius: 0.5rem` (8px default radius per Phase 1).
@@ -208,18 +209,23 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
 
 ## 7. What the Next Session Can Focus On
 
-1. **End-to-End Interactive Verification:**
+1. **Open `docs/issues.md` Functional, Scoping & UI Fixes (High Priority):**
+   - **Super Admin Role Assignment & Scope (ADR-0017):** Fix `user.service.js` (`updateUser` currently ignores `roles`) and `user.controller.js` (`normalizeRoles` casing/role list), and add ADR-0005 `scopeType` (`GLOBAL` | `DIVISION` | `BOOTCAMP`) + `scopeId` selection in `AdminUsers.tsx`.
+   - **Instructor Scope & Filters (ADR-0017):** Scope `GET /sessions` and `GET /tasks` to the instructor's assigned bootcamps (`UserRole`) on the backend and add bootcamp filters to `InstructorSessions.tsx` and `InstructorTasks.tsx` (matching `InstructorAttendance.tsx`).
+   - **Layout, Toast & Auth Polish:** Fix `DashboardLayout.tsx` (`pt-16 p-4 md:p-6` overrides `pt-16`, causing `PageHeader` subtitles to touch the navbar), remove `closeButton` from `<Toaster />` in `main.tsx`, and reduce startup `401` console noise on `/auth/me` & `/auth/refresh` for unauthenticated visitors (ADR-0012).
+   - **Role-Specific UX Gaps:** Add profile self-edit controls to `GuestProfile.tsx`, add bootcamp-to-session navigation + session-scoped PIN entry across `StudentBootcamps.tsx` / `StudentSessions.tsx`, and add edit/delete/detail actions to `AdminDivisions.tsx` and `AdminBootcamps.tsx` cards.
+2. **End-to-End Interactive Verification:**
    - Test flows live across roles (Guest apply $\rightarrow$ Admin approve $\rightarrow$ Student PIN attendance with `749201` $\rightarrow$ Instructor grade submission $\rightarrow$ Induction leaderboard) and verify ADR-0012 silent refresh across page reloads.
-2. **Backend TypeScript Migration (ADR-0014):**
+3. **Backend TypeScript Migration (ADR-0014):**
    - Add `typescript`, `ts-node`/`tsx`, `@types/node`, `@types/express`, `@types/cookie-parser`, `@types/cors`, `@types/bcryptjs`, `@types/jsonwebtoken` as dev dependencies.
    - Add `tsconfig.json` targeting `ESNext`/`NodeNext` modules with `strict: true`, `outDir: dist`, and path aliases matching the frontend conventions.
    - Rename all `src/**/*.js` → `.ts` and `tests/**/*.js` → `.ts`; replace `require`/`module.exports` with ES module `import`/`export`.
    - Replace inline JSDoc type comments with proper TypeScript interfaces/types; leverage Prisma-generated types (`import type { User, Bootcamp, … } from '@prisma/client'`) as the canonical entity shapes across all service and controller layers.
    - Update `package.json` scripts: `"dev": "tsx watch src/server.ts"`, `"build": "tsc"`, `"start": "node dist/server.js"`.
    - Ensure all 102 backend tests continue to pass under Vitest with TypeScript source.
-3. **Remaining UI/UX Polish (`docs/ui-ux-improvement-plan.md`):**
-   - Optional Phase 2–3 visual polish across remaining `Card`, `Input`, `Modal`, `StatusBadge`, and `PageHeader` components against `docs/image`.
-4. **Deployment Preparation:**
+4. **Remaining UI/UX Polish (`docs/ui-ux-improvement-plan.md`):**
+   - Optional Phase 2–3 visual polish across `Card` (`card.tsx` still uses `rounded-xl`), `Input`, `Modal`, `StatusBadge`, and `PageHeader` components against `docs/image`.
+5. **Deployment Preparation:**
    - Dockerfile creation/review, production environment variable validation, and CI/CD check scripts.
 
 ---

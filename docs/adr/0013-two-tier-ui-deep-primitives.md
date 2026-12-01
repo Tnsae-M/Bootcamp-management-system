@@ -22,3 +22,11 @@ The BMS frontend spans ~30 distinct screens across 5 user roles. Without deep do
 - Page components remain lean (~100–150 lines) and deal strictly with business data and thunk dispatching.
 - Any change to status badge styling or KPI metric card structure is changed in one file and updates globally across the app.
 
+## Pending UI/UX Refinements (`docs/issues.md`, 2026-12-01)
+
+- **Fixed-Navbar Clearance (`DashboardLayout.tsx`):** `<main className="flex-1 pt-16 p-4 md:p-6">` allows `p-4` / `md:p-6` to override `pt-16`, causing `PageHeader` titles/subtitles to touch or sit under the fixed `h-16` navbar. Use explicit directional padding (`pt-20 px-4 pb-4 md:pt-22 md:px-6 md:pb-6`) or separate the scroll/padding wrapper.
+- **Toast Auto-Dismiss (`main.tsx`):** `duration={4000}` is active, but `closeButton` should be removed from `<Toaster />` so toasts fade automatically without a manual `×` button.
+- **Tier 1 `Card` Redesign (`components/ui/card.tsx`):** Still uses `rounded-xl` and unpolished default styling; align with `rounded-lg` (`--radius: 0.5rem`) and `docs/ui-ux-improvement-plan.md` Phase 2–3.
+- **Bootcamp ↔ Session Navigation (`StudentBootcamps.tsx`, `StudentSessions.tsx`):** Add direct smooth navigation from a bootcamp card to `StudentSessions` filtered by `bootcampId`, and scope/filter the attendance PIN entry per active session instead of a global un-filtered PIN box.
+
+
