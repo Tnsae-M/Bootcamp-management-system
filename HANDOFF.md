@@ -1,8 +1,8 @@
 # CSEC-ASTU Bootcamp Management System (BMS) — Agent Handoff Document
 
-**Generated:** 2026-11-28  
-**Project Workspace:** `c:/_web_dev_files/CSEC-DEV/csec-astu-bms-project`  
-**Current State:** Backend 100% migrated to PostgreSQL & Prisma with legacy Mongoose completely removed (all 16 `*.model.js` files deleted); backend test suite 100% green (102/102) and frontend unit tests green (13/13). **Priority 1 (ADR-0015 & ADR-0016 API contract remediation), ADR-0012 Security/Auth Audit, and `docs/issues.md` UI/UX fixes are complete:** `tsc --noEmit` passes with **0 errors**, `vite build` succeeds cleanly, access tokens are stored strictly in memory (never `localStorage`), `Button` supports `asChild` via Radix `Slot.Root`, `Navbar` has a distinct bar wrapper, `Toaster` auto-dismisses after 4s, `StatGrid` renders minimal cards, and `StudentDashboard` / `StudentBootcamps` are cleaned up. Remaining open items: End-to-End interactive verification, Backend TypeScript migration (ADR-0014), optional Phase 2–3 UI/UX polish, and deployment prep.
+**Generated:** 2026-12-03  
+**Project Workspace:** `c:/web_dev_files/Bootcamp-management-system`  
+**Current State:** Backend 100% migrated to PostgreSQL & Prisma with legacy Mongoose completely removed (all 16 `*.model.js` files deleted); backend test suite 100% green (120/120 across 19 suites) and frontend unit tests green (18/18 across 4 suites). **Priority 1 (ADR-0015 & ADR-0016 API contract remediation), ADR-0012 Security/Auth Audit, ADR-0017 Scoped Role Assignment & Instructor Visibility, and all high-priority `docs/issues.md` functional/UI fixes are complete:** `tsc --noEmit` passes with **0 errors**, `vite build` succeeds cleanly, access tokens are stored strictly in memory (never `localStorage`), startup auth uses `GET /api/auth/session` with zero `401` console noise, `DashboardLayout` clears the navbar, `Toaster` auto-dismisses without a close button, Super Admin role assignments persist `UserRoleAssignment` scopes, instructor views are scoped to assigned bootcamps, `GuestProfile` supports per-field inline editing, `StudentBootcamps` links to session-scoped PIN entry in `StudentSessions`, and `AdminDivisions` / `AdminBootcamps` expose detail/edit/archive actions. Remaining open items: End-to-End interactive verification, Backend TypeScript migration (ADR-0014), optional Phase 2–3 UI/UX polish, and deployment prep.
 
 ---
 
@@ -35,7 +35,7 @@ Consult the ratified ADR documents:
 - [ADR-0014: Backend TypeScript Migration](docs/adr/0014-backend-typescript-migration.md) — Complete migration of all backend source files from JavaScript (`.js`) to TypeScript (`.ts`/`.tsx`) for end-to-end type safety, shared type contracts with the frontend, improved IDE intellisense, and elimination of runtime type errors across all modules (`auth`, `users`, `bootcamps`, `sessions`, `attendance`, `enrollments`, `tasks`, `submissions`, `progress`, `reports`, `groups`, `resources`, `audit`). Prisma-generated types serve as the single source of truth for all database entity shapes.
 - [ADR-0015: Frontend ↔ Backend Route Alignment Audit](docs/adr/0015-frontend-backend-route-alignment-audit.md) — Full cross-reference of every frontend service call against every registered backend route. Identified 12 guaranteed 404 routes (wrong method, wrong path, non-existent endpoint), 6 missing frontend service files (progress, resources, notifications, audit, feedback, induction), 4 role-guard string case mismatches, and an ADR-0012 violation where the access token is persisted to `localStorage` instead of kept in memory.
 - [ADR-0016: API Contract Audit & Endpoint Cleanup](docs/adr/0016-api-contract-audit-and-cleanup.md) — Follow-up contract audit classifying broken 404 endpoints that need replacing (`resourcesService`, `projectsService`), redundant backend aliases not needed (`POST /attendance/`, `POST /enrollments/`, `GET /auth/verify/:token`, `POST /divisions/:divisionId/bootcamps`), dead frontend methods (`notificationsService.markAllAsRead`), and missing `authGuard` / lowercase `roleGuard` issues.
-- [ADR-0017: Scoped Role Assignment & Instructor Visibility](docs/adr/0017-scoped-role-assignment-and-instructor-visibility.md) — Proposed remediation for `user.service.js` ignoring role updates, `normalizeRoles` casing mismatch, missing ADR-0005 `scopeType`/`scopeId` in `AdminUsers.tsx`, and unscoped instructor sessions/tasks/attendance views.
+- [ADR-0017: Scoped Role Assignment & Instructor Visibility](docs/adr/0017-scoped-role-assignment-and-instructor-visibility.md) — Implemented remediation for `user.service.js` persisting `UserRoleAssignment` updates, canonical role normalization, ADR-0005 `scopeType`/`scopeId` management in `AdminUsers.tsx`, and instructor-scoped sessions/tasks/attendance views.
 - [UI/UX Improvement Plan (Livery-Adapted)](docs/ui-ux-improvement-plan.md) — Structure, motion, 8px radii, 4px grid, and direct voice adapted from Udemy design kit while preserving CSEC-ASTU brand colors (`#2563eb` / `#3b82f6`).
 
 ---
@@ -49,7 +49,7 @@ Consult the ratified ADR documents:
 - `src/modules/auth/`: Hybrid auth implementation returning sanitized user with `roles` array and tokens.
 - `src/modules/`: 100% PostgreSQL via Prisma ORM. Mongoose completely purged (`mongoose` removed from `package.json`, 16 legacy `*.model.js` files deleted).
 - `prisma/schema.prisma`: Comprehensive schema definitions for PostgreSQL (`csec_bms_db`).
-- `tests/`: 16 Vitest test suites (102 tests passing).
+- `tests/`: 19 Vitest test suites (120 tests passing).
 
 ### Frontend (`/frontend`)
 
@@ -73,17 +73,17 @@ Consult the ratified ADR documents:
 
 ### Running Tests
 
-#### Backend Test Suite (102 tests)
+#### Backend Test Suite (120 tests)
 
 ```powershell
-Set-Location c:/_web_dev_files/CSEC-DEV/csec-astu-bms-project/backend
+Set-Location c:/web_dev_files/Bootcamp-management-system/backend
 npx vitest run
 ```
 
-#### Frontend Test Suite (13 tests)
+#### Frontend Test Suite (18 tests)
 
 ```powershell
-Set-Location c:/_web_dev_files/CSEC-DEV/csec-astu-bms-project/frontend
+Set-Location c:/web_dev_files/Bootcamp-management-system/frontend
 npx vitest run
 ```
 
@@ -204,28 +204,30 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
     - `index.css` — Set `--radius: 0.5rem` (8px default radius per Phase 1).
     - `StudentBootcamps.tsx` — Removed redundant `"View Sessions"` and `"Track Progress"` footer buttons.
     - `StudentDashboard.tsx` — Removed standalone Quick Attendance Check-in card (attendance remains per-session).
+14. **High-Priority `docs/issues.md` & ADR-0017 Remediation Completed (2026-12-03):**
+    - **Layout, Toast & Startup `401` Fix (`715baec`):** Updated `DashboardLayout.tsx` main padding (`px-4 pb-6 pt-20 md:px-6 md:pb-8 md:pt-[88px]`) so headers clear the fixed navbar; removed `closeButton` from `<Toaster />` in `main.tsx`; added `GET /api/auth/session` (`auth.controller.js`, `auth.routes.js`), preserved `roles` in `refreshAccessToken` (`auth.service.js`), and updated `fetchCurrentUser` (`authSlice.ts`, `auth.service.ts`) to hydrate via `/auth/session` when no in-memory token exists (eliminating startup `401` console noise).
+    - **Super Admin Scoped Role Assignment (`9a090e6`, ADR-0017):** Updated `user.controller.js`, `user.service.js`, and `user.routes.js` to normalize canonical role enums (`SUPER_ADMIN`, `DIVISION_ADMIN`, `INSTRUCTOR`, `STUDENT`, `GUEST`), validate ADR-0005 `scopeType`/`scopeId` targets, and persist `UserRoleAssignment` records in `updateUser`; updated `users.service.ts` and `AdminUsers.tsx` with scoped role badges and an assignment builder modal (`GLOBAL` / `DIVISION` / `BOOTCAMP`). Added `backend/tests/user.roles.test.js` (6 tests).
+    - **Instructor Scope Filtering & UI Filters (`3549d12`, ADR-0017):** Added `backend/src/utils/scopeVisibility.js` and scoped `session.service.js` / `session.controller.js` and `task.service.js` / `task.controller.js` to the requester's visible bootcamps (supporting `X-Active-Role` header from `frontend/src/api/client.ts`); added `frontend/src/utils/scope.ts` (`filterInstructorBootcamps`) and bootcamp filters across `InstructorDashboard.tsx`, `InstructorSessions.tsx`, `InstructorTasks.tsx`, and `InstructorAttendance.tsx`. Added `backend/tests/scope.visibility.test.js` (4 tests) and `frontend/src/tests/scope.test.ts` (2 tests).
+    - **Guest Profile Self-Edit (`0d8060f`):** Added `updateMyProfile` (`PUT`/`PATCH /api/auth/me`) in `auth.service.js`, `auth.controller.js`, and `auth.routes.js`, wired `updateProfile` in `auth.service.ts` and `authSlice.ts`, and replaced the password change card in `GuestProfile.tsx` with per-field inline edit icons (`fullName`, `email`, `universityId`, `department`, `telegramUsername`). Added `backend/tests/auth.profile.test.js` (3 tests).
+    - **Student Bootcamps ↔ Sessions & Session-Scoped PIN (`6d70525`):** Added `"Open Cohort Sessions"` linking from `StudentBootcamps.tsx` to `/dashboard/student/sessions?bootcampId=...`, added bootcamp filtering, a target session selector in the Attendance PIN card, and per-session `"Check In"` buttons in `StudentSessions.tsx`, enforced required `sessionId` in `attendance.service.ts` / `attendanceSlice.ts` / `attendance.service.js`, and added `bootcamp` metadata to `types/session.ts`.
+    - **Admin Division & Bootcamp Actions (`ba53c71`):** Added `PUT`/`DELETE /api/bootcamps/:id` (`bootcamp.service.js`, `bootcamp.controller.js`, `bootcamp.route.js`), 404 guard in `division.service.js` `deleteDivision`, `updateDivision`/`deleteDivision` in `divisions.service.ts`, `updateBootcamp`/`deleteBootcamp` in `bootcamps.service.ts`, and Details/Edit/Archive(or Delete) modals and actions on `AdminDivisions.tsx` and `AdminBootcamps.tsx` cards.
 
 ---
 
 ## 7. What the Next Session Can Focus On
 
-1. **Open `docs/issues.md` Functional, Scoping & UI Fixes (High Priority):**
-   - **Super Admin Role Assignment & Scope (ADR-0017):** Fix `user.service.js` (`updateUser` currently ignores `roles`) and `user.controller.js` (`normalizeRoles` casing/role list), and add ADR-0005 `scopeType` (`GLOBAL` | `DIVISION` | `BOOTCAMP`) + `scopeId` selection in `AdminUsers.tsx`.
-   - **Instructor Scope & Filters (ADR-0017):** Scope `GET /sessions` and `GET /tasks` to the instructor's assigned bootcamps (`UserRole`) on the backend and add bootcamp filters to `InstructorSessions.tsx` and `InstructorTasks.tsx` (matching `InstructorAttendance.tsx`).
-   - **Layout, Toast & Auth Polish:** Fix `DashboardLayout.tsx` (`pt-16 p-4 md:p-6` overrides `pt-16`, causing `PageHeader` subtitles to touch the navbar), remove `closeButton` from `<Toaster />` in `main.tsx`, and reduce startup `401` console noise on `/auth/me` & `/auth/refresh` for unauthenticated visitors (ADR-0012).
-   - **Role-Specific UX Gaps:** Add profile self-edit controls to `GuestProfile.tsx`, add bootcamp-to-session navigation + session-scoped PIN entry across `StudentBootcamps.tsx` / `StudentSessions.tsx`, and add edit/delete/detail actions to `AdminDivisions.tsx` and `AdminBootcamps.tsx` cards.
-2. **End-to-End Interactive Verification:**
+1. **End-to-End Interactive Verification:**
    - Test flows live across roles (Guest apply $\rightarrow$ Admin approve $\rightarrow$ Student PIN attendance with `749201` $\rightarrow$ Instructor grade submission $\rightarrow$ Induction leaderboard) and verify ADR-0012 silent refresh across page reloads.
-3. **Backend TypeScript Migration (ADR-0014):**
+2. **Backend TypeScript Migration (ADR-0014):**
    - Add `typescript`, `ts-node`/`tsx`, `@types/node`, `@types/express`, `@types/cookie-parser`, `@types/cors`, `@types/bcryptjs`, `@types/jsonwebtoken` as dev dependencies.
    - Add `tsconfig.json` targeting `ESNext`/`NodeNext` modules with `strict: true`, `outDir: dist`, and path aliases matching the frontend conventions.
    - Rename all `src/**/*.js` → `.ts` and `tests/**/*.js` → `.ts`; replace `require`/`module.exports` with ES module `import`/`export`.
    - Replace inline JSDoc type comments with proper TypeScript interfaces/types; leverage Prisma-generated types (`import type { User, Bootcamp, … } from '@prisma/client'`) as the canonical entity shapes across all service and controller layers.
    - Update `package.json` scripts: `"dev": "tsx watch src/server.ts"`, `"build": "tsc"`, `"start": "node dist/server.js"`.
-   - Ensure all 102 backend tests continue to pass under Vitest with TypeScript source.
-4. **Remaining UI/UX Polish (`docs/ui-ux-improvement-plan.md`):**
+   - Ensure all 120 backend tests continue to pass under Vitest with TypeScript source.
+3. **Remaining UI/UX Polish (`docs/ui-ux-improvement-plan.md`):**
    - Optional Phase 2–3 visual polish across `Card` (`card.tsx` still uses `rounded-xl`), `Input`, `Modal`, `StatusBadge`, and `PageHeader` components against `docs/image`.
-5. **Deployment Preparation:**
+4. **Deployment Preparation:**
    - Dockerfile creation/review, production environment variable validation, and CI/CD check scripts.
 
 ---

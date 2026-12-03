@@ -1,7 +1,7 @@
 # ADR-0017: Scoped Role Assignment & Instructor Visibility Remediation
 
-- **Status:** Proposed
-- **Date:** 2026-12-01
+- **Status:** Accepted & Implemented (`2026-12-03`)
+- **Date:** 2026-12-01 (Implemented 2026-12-03)
 - **Extends:** [ADR-0005: Roles are Context-Scoped](0005-roles-are-context-scoped.md), [ADR-0016: API Contract Audit & Endpoint Cleanup](0016-api-contract-audit-and-cleanup.md)
 
 ---
@@ -43,3 +43,18 @@ Manual testing documented in `docs/issues.md` uncovered two critical gaps where 
 
 - Role updates in `AdminUsers.tsx` persist reliably in PostgreSQL (`UserRole`) and reflect immediately on reload.
 - Instructors only see and manage sessions, tasks, and attendance for bootcamps they are actually assigned to, eliminating cross-cohort noise and unauthorized-action confusion.
+
+---
+
+## Implementation Notes (2026-12-03)
+
+1. **Scoped Role Assignment (`9a090e6`):**
+   - `backend/src/modules/users/user.controller.js`: Replaced legacy role strings with canonical `SUPER_ADMIN`, `DIVISION_ADMIN`, `INSTRUCTOR`, `STUDENT`, and `GUEST` enum values (`normalizeRole`, `normalizeRoles`) and added `normalizeRoleAssignments` enforcing ADR-0005 scope rules (`GLOBAL` for `SUPER_ADMIN`/`GUEST`, `DIVISION` + `scopeId` for `DIVISION_ADMIN`, `BOOTCAMP` + `scopeId` for `INSTRUCTOR`/`STUDENT`).
+   - `backend/src/modules/users/user.service.js`: Updated `updateUser` to validate division/bootcamp target IDs and atomically replace `UserRoleAssignment` records while returning both deduplicated `roles` and full `roleAssignments`. Fixed `getAllUsers` role filtering.
+   - `backend/src/modules/users/user.routes.js`: Expanded `roleGuard` on `POST /` and `PUT /:id` to `["SUPER_ADMIN", "DIVISION_ADMIN", "ADMIN"]`, with controller-level enforcement blocking non-super-admins from assigning `SUPER_ADMIN` or `DIVISION_ADMIN`.
+   - `frontend/src/pages/admin/AdminUsers.tsx` & `users.service.ts`: Updated the table and role assignment modal to display scoped badges and add/remove `{ role, scopeType, scopeId }` entries.
+2. **Instructor Scope Visibility (`3549d12`):**
+   - `backend/src/utils/scopeVisibility.js`: Added `resolveVisibleBootcampIds` and `applyBootcampScopeToFilters`, honoring `X-Active-Role` for multi-role users while scoping `INSTRUCTOR` queries to `UserRoleAssignment` bootcamps, `DIVISION_ADMIN` queries to division bootcamps, and `STUDENT` queries to enrolled/assigned bootcamps.
+   - Wired visibility scoping into `session.controller.js` / `session.service.js` and `task.controller.js` / `task.service.js`.
+   - `frontend/src/api/client.ts`: Attached `X-Active-Role` header from `localStorage.getItem('activeRole')`.
+   - `frontend/src/utils/scope.ts`, `InstructorDashboard.tsx`, `InstructorSessions.tsx`, `InstructorTasks.tsx`, and `InstructorAttendance.tsx`: Scoped bootcamp dropdowns via `filterInstructorBootcamps` and added bootcamp filter controls.

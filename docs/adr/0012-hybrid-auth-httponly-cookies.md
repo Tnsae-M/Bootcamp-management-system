@@ -34,9 +34,15 @@ The CSEC-ASTU Bootcamp Management System manages sensitive student academic stan
 2. Silent background token refresh intercepts 401s and hits `/api/auth/refresh` without needing to pass the refresh token in the body.
 3. Logout dispatches `POST /api/auth/logout` to clear the cookie and resets client Redux state.
 
-### Implementation Note: Startup `401` Console Noise (2026-12-01)
+### Implementation Note: Startup `401` Console Noise (Resolved 2026-12-03, `715baec`)
 
-`App.tsx` unconditionally dispatches `fetchCurrentUser()` (`GET /api/auth/me`) on initial mount. For unauthenticated visitors, `GET /api/auth/me` returns `401 Unauthorized`, which triggers the Axios 401 interceptor to call `POST /api/auth/refresh`, which also returns `401` when no `httpOnly` refresh cookie is present. To eliminate spurious `401` errors in browser DevTools on public/login routes, bootstrap auth via `POST /api/auth/refresh` directly (or gate startup hydration on a non-sensitive client `hasSession` hint set at login and cleared at logout).
+Previously, `App.tsx` unconditionally dispatched `fetchCurrentUser()` (`GET /api/auth/me`) on initial mount, which returned `401 Unauthorized` for unauthenticated visitors and triggered a secondary `401` on `POST /api/auth/refresh`.
+
+To eliminate spurious `401` browser console errors while keeping `GET /api/auth/me` and `POST /api/auth/refresh` strictly returning `401` when unauthenticated:
+
+1. Added `GET /api/auth/session` (`auth.controller.js`, `auth.routes.js`): checks `req.cookies?.refreshToken`; if absent or invalid (clearing any stale cookie), returns `200 OK` with `{ authenticated: false, accessToken: null, user: null }`; if valid, delegates to `refreshAccessToken` and returns `{ authenticated: true, accessToken, user }`.
+2. Fixed `refreshAccessToken` in `auth.service.js` to include `roles` on the returned `user` object (`{ ...sanitized, roles }`).
+3. Updated `fetchCurrentUser` in `frontend/src/features/auth/authSlice.ts` to call `GET /api/auth/me` only when an in-memory access token already exists, and otherwise hydrate via `authService.getSession()` (`GET /api/auth/session`).
 
 
 

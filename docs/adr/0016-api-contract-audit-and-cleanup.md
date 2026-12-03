@@ -99,3 +99,11 @@ Following the initial route alignment fixes in ADR-0015, manual testing and a fu
 2. **Fix the remaining 5 frontend files** with broken ADR-0015 call sites (`attendanceSlice.ts`, `InstructorAttendance.tsx`, `InstructorDashboard.tsx`, `InstructorSubmissions.tsx`, `InstructorGroups.tsx`).
 3. **Fix backend `authGuard` / `roleGuard` casing** on `division.route.js`, `report.route.js`, `resource.routes.js`, and `project.routes.js`.
 4. **Remove redundant backend route aliases** (`POST /attendance/`, `POST /enrollments/`, `GET /auth/verify/:token`, `POST /divisions/:divisionId/bootcamps`) and remove or implement `PUT /notifications/read-all`.
+
+---
+
+## Follow-Up Implementations (2026-12-03)
+
+- **Self-Service Profile Editing (`0d8060f`):** Added `PUT`/`PATCH /api/auth/me` (`updateMyProfile` in `auth.service.js` / `auth.controller.js`) and wired `authService.updateProfile` + `updateProfile` thunk to inline per-field editing in `GuestProfile.tsx`.
+- **Session-Scoped Attendance PIN (`6d70525`):** Enforced required `sessionId` in `attendance.service.js` (`submitCode`), `attendance.service.ts`, and `attendanceSlice.ts`; added target session selection and bootcamp filtering in `StudentSessions.tsx` linked from `StudentBootcamps.tsx`.
+- **Admin Division & Bootcamp Card Actions (`ba53c71`):** Wired `GET`/`PUT`/`DELETE /api/divisions/:id` in `divisions.service.ts` and `AdminDivisions.tsx`, and added `PUT`/`DELETE /api/bootcamps/:id` (`bootcamp.service.js`, `bootcamp.controller.js`, `bootcamp.route.js`) wired to `bootcamps.service.ts` and `AdminBootcamps.tsx` Details/Edit/Archive modals.
