@@ -111,6 +111,21 @@ export const logout = createAsyncThunk('auth/logout', async () => {
   await authService.logout();
 });
 
+export const updateProfile = createAsyncThunk(
+  'auth/updateProfile',
+  async (
+    payload: Partial<Pick<User, 'fullName' | 'email' | 'universityId' | 'department' | 'telegramUsername'>>,
+    { rejectWithValue }
+  ) => {
+    try {
+      const updatedUser = await authService.updateProfile(payload);
+      return updatedUser;
+    } catch (error: any) {
+      return rejectWithValue(error.response?.data?.message || 'Failed to update profile');
+    }
+  }
+);
+
 const authSlice = createSlice({
   name: 'auth',
   initialState,
@@ -225,6 +240,12 @@ const authSlice = createSlice({
         state.activeRole = null;
         state.isInitializing = false;
         setAccessToken(null);
+      })
+      // Update Profile
+      .addCase(updateProfile.fulfilled, (state, action) => {
+        if (action.payload) {
+          state.user = action.payload;
+        }
       });
   },
 });

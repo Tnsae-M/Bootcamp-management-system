@@ -1,4 +1,4 @@
-import { login, myUser, refresh, getSession, logout, register,verifyEmailController,forgotPasswordController,
+import { login, myUser, updateMe, refresh, getSession, logout, register,verifyEmailController,forgotPasswordController,
     resetPasswordController, changePasswordController, adminResetPasswordController, resendVerification
  } from "./auth.controller.js";
 import { Router } from "express";
@@ -11,6 +11,8 @@ const router = Router();
 //, roleGuard("admin")
 router.post("/register", registerValidation, validate, register);
 router.get("/me", authGuard, myUser);
+router.put("/me", authGuard, updateMe);
+router.patch("/me", authGuard, updateMe);
 router.get("/session", getSession);
 router.post("/login", loginValidation, validate, login);
 router.post("/refresh", refresh);

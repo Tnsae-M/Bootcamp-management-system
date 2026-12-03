@@ -5,6 +5,7 @@ import authReducer, {
   clearError,
   setToken,
   fetchCurrentUser,
+  updateProfile,
 } from '../features/auth/authSlice';
 import { authService } from '../services/auth.service';
 import { getAccessToken, setAccessToken } from '../api/client';
@@ -80,6 +81,36 @@ describe('Auth Redux Slice', () => {
     expect(store.getState().auth.isAuthenticated).toBe(true);
     expect(store.getState().auth.user).toEqual(mockUser);
     expect(store.getState().auth.activeRole).toBe('STUDENT');
+  });
+
+  it('updates Redux user state when updateProfile thunk succeeds', async () => {
+    const initialUser = {
+      id: 'u-g1',
+      fullName: 'Helen Berhanu',
+      email: 'new.guest@csec.astu.edu.et',
+      telegramUsername: null,
+      isEmailVerified: true,
+      roles: ['GUEST'],
+    };
+    const updatedUser = {
+      ...initialUser,
+      telegramUsername: 'helen_csec',
+    };
+    vi.spyOn(authService, 'updateProfile').mockResolvedValue(updatedUser);
+
+    const store = configureStore({
+      reducer: { auth: authReducer },
+      preloadedState: {
+        auth: {
+          ...initialTestState,
+          user: initialUser,
+          isAuthenticated: true,
+        },
+      },
+    });
+
+    await store.dispatch(updateProfile({ telegramUsername: 'helen_csec' }));
+    expect(store.getState().auth.user?.telegramUsername).toBe('helen_csec');
   });
 });
 

@@ -22,6 +22,13 @@ export const authService = {
     return res.data || res;
   },
 
+  updateProfile: async (
+    payload: Partial<Pick<User, 'fullName' | 'email' | 'universityId' | 'department' | 'telegramUsername'>>
+  ): Promise<User> => {
+    const res: any = await apiClient.patch('/auth/me', payload);
+    return res.data || res;
+  },
+
   logout: async (): Promise<void> => {
     try {
       await apiClient.post('/auth/logout');

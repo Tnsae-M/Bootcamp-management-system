@@ -5,70 +5,111 @@ import {
   School,
   Send,
   Shield,
-  KeyRound,
-  Eye,
-  EyeOff,
   Loader2,
   CheckCircle2,
-  AlertCircle,
   Building,
+  Pencil,
+  Check,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useAppSelector } from '@/app/hooks';
-import { authService } from '@/services/auth.service';
+import { useAppDispatch, useAppSelector } from '@/app/hooks';
+import { updateProfile } from '@/features/auth/authSlice';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { FormField } from '@/components/ui/form-field';
+
+type EditableFieldKey =
+  | 'fullName'
+  | 'email'
+  | 'universityId'
+  | 'department'
+  | 'telegramUsername';
+
+interface ProfileFieldConfig {
+  key: EditableFieldKey;
+  label: string;
+  icon: React.ReactNode;
+  placeholder: string;
+  type?: string;
+  formatDisplay?: (val?: string | null) => string;
+}
+
+const PROFILE_FIELDS: ProfileFieldConfig[] = [
+  {
+    key: 'fullName',
+    label: 'Full Name',
+    icon: <User className="h-4 w-4" />,
+    placeholder: 'Enter your full name',
+  },
+  {
+    key: 'email',
+    label: 'Email Address',
+    icon: <Mail className="h-4 w-4" />,
+    placeholder: 'Enter your email address',
+    type: 'email',
+  },
+  {
+    key: 'universityId',
+    label: 'University ID',
+    icon: <School className="h-4 w-4" />,
+    placeholder: 'e.g. UGR/1234/16',
+  },
+  {
+    key: 'department',
+    label: 'Department',
+    icon: <Building className="h-4 w-4" />,
+    placeholder: 'e.g. Computer Science & Engineering',
+  },
+  {
+    key: 'telegramUsername',
+    label: 'Telegram Handle',
+    icon: <Send className="h-4 w-4" />,
+    placeholder: 'username (without @)',
+    formatDisplay: (val) => (val ? `@${val.replace(/^@+/, '')}` : 'Not provided'),
+  },
+];
 
 export default function GuestProfile() {
+  const dispatch = useAppDispatch();
   const user = useAppSelector((s) => s.auth.user);
 
-  // Password Change State
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showCurrent, setShowCurrent] = useState(false);
-  const [showNew, setShowNew] = useState(false);
-  const [changingPassword, setChangingPassword] = useState(false);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [editingField, setEditingField] = useState<EditableFieldKey | null>(null);
+  const [draftValue, setDraftValue] = useState('');
+  const [savingField, setSavingField] = useState(false);
 
-  const handlePasswordSubmit = async (e: React.FormEvent) => {
+  const startEditing = (field: EditableFieldKey) => {
+    const raw = user?.[field] ?? '';
+    setEditingField(field);
+    setDraftValue(String(raw));
+  };
+
+  const cancelEditing = () => {
+    setEditingField(null);
+    setDraftValue('');
+  };
+
+  const handleSaveField = async (e: React.FormEvent, field: EditableFieldKey) => {
     e.preventDefault();
-    setPasswordError(null);
+    const trimmed = draftValue.trim();
 
-    if (!currentPassword) {
-      setPasswordError('Current password is required');
-      return;
-    }
-    if (!newPassword) {
-      setPasswordError('New password is required');
-      return;
-    }
-    if (newPassword.length < 8) {
-      setPasswordError('New password must be at least 8 characters long');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordError('New passwords do not match');
+    if ((field === 'fullName' || field === 'email') && !trimmed) {
+      toast.error(`${field === 'fullName' ? 'Full name' : 'Email address'} cannot be empty`);
       return;
     }
 
-    setChangingPassword(true);
+    setSavingField(true);
     try {
-      await authService.changePassword({ currentPassword, newPassword });
-      toast.success('Your password has been changed successfully');
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
+      await dispatch(updateProfile({ [field]: trimmed })).unwrap();
+      toast.success('Profile updated');
+      setEditingField(null);
+      setDraftValue('');
     } catch (err: any) {
-      const msg = err.response?.data?.message || 'Failed to update password. Verify current password.';
-      setPasswordError(msg);
-      toast.error(msg);
+      toast.error(typeof err === 'string' ? err : 'Failed to update profile');
     } finally {
-      setChangingPassword(false);
+      setSavingField(false);
     }
   };
 
@@ -78,191 +119,131 @@ export default function GuestProfile() {
     <div className="space-y-6">
       <PageHeader
         title="My Profile"
-        description="Manage your identity credentials, university affiliation, and account security"
+        description="View and update your personal details and university affiliation"
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Profile Card */}
-        <div className="lg:col-span-6 space-y-6">
-          <Card className="border-[var(--border)] shadow-xs">
-            <CardHeader className="pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--primary)] text-lg font-bold text-[var(--primary-foreground)]">
-                  {user?.fullName?.[0] ?? user?.email?.[0]?.toUpperCase() ?? 'U'}
-                </div>
-                <div>
-                  <CardTitle className="text-xl font-bold">
-                    {user?.fullName || 'User Profile'}
-                  </CardTitle>
-                  <CardDescription className="text-xs text-[var(--muted-foreground)]">
-                    {user?.email}
-                  </CardDescription>
-                </div>
+      <div className="max-w-3xl">
+        <Card className="border-[var(--border)] shadow-xs">
+          <CardHeader className="pb-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--primary)] text-lg font-bold text-[var(--primary-foreground)]">
+                {user?.fullName?.[0] ?? user?.email?.[0]?.toUpperCase() ?? 'U'}
               </div>
-            </CardHeader>
-
-            <CardContent className="space-y-4">
-              <div className="space-y-3 divide-y divide-[var(--border)]">
-                <div className="flex items-center justify-between py-2 text-sm">
-                  <div className="flex items-center gap-2 text-[var(--muted-foreground)] text-xs">
-                    <User className="h-4 w-4" />
-                    <span>Full Name</span>
-                  </div>
-                  <span className="font-medium text-[var(--foreground)]">{user?.fullName || '—'}</span>
-                </div>
-
-                <div className="flex items-center justify-between py-2 text-sm">
-                  <div className="flex items-center gap-2 text-[var(--muted-foreground)] text-xs">
-                    <Mail className="h-4 w-4" />
-                    <span>Email Address</span>
-                  </div>
-                  <span className="font-medium text-[var(--foreground)]">{user?.email || '—'}</span>
-                </div>
-
-                <div className="flex items-center justify-between py-2 text-sm">
-                  <div className="flex items-center gap-2 text-[var(--muted-foreground)] text-xs">
-                    <School className="h-4 w-4" />
-                    <span>University ID</span>
-                  </div>
-                  <span className="font-medium text-[var(--foreground)]">{user?.universityId || 'Not provided'}</span>
-                </div>
-
-                <div className="flex items-center justify-between py-2 text-sm">
-                  <div className="flex items-center gap-2 text-[var(--muted-foreground)] text-xs">
-                    <Building className="h-4 w-4" />
-                    <span>Department</span>
-                  </div>
-                  <span className="font-medium text-[var(--foreground)]">{user?.department || 'Not provided'}</span>
-                </div>
-
-                <div className="flex items-center justify-between py-2 text-sm">
-                  <div className="flex items-center gap-2 text-[var(--muted-foreground)] text-xs">
-                    <Send className="h-4 w-4" />
-                    <span>Telegram Handle</span>
-                  </div>
-                  <span className="font-medium text-[var(--foreground)]">
-                    {user?.telegramUsername ? `@${user.telegramUsername}` : 'Not provided'}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between py-2 text-sm">
-                  <div className="flex items-center gap-2 text-[var(--muted-foreground)] text-xs">
-                    <Shield className="h-4 w-4" />
-                    <span>Email Verification</span>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-green-600 dark:text-green-400">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Verified
-                  </span>
-                </div>
-
-                <div className="py-2.5 text-sm space-y-2">
-                  <div className="flex items-center gap-2 text-[var(--muted-foreground)] text-xs">
-                    <Shield className="h-4 w-4" />
-                    <span>Assigned Permissions & Roles</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {userRoles.map((role) => (
-                      <StatusBadge key={role} status={role} />
-                    ))}
-                  </div>
-                </div>
+              <div>
+                <CardTitle className="text-xl font-bold">
+                  {user?.fullName || 'User Profile'}
+                </CardTitle>
+                <CardDescription className="text-xs text-[var(--muted-foreground)]">
+                  {user?.email}
+                </CardDescription>
               </div>
-            </CardContent>
-          </Card>
-        </div>
+            </div>
+          </CardHeader>
 
-        {/* Change Password Card */}
-        <div className="lg:col-span-6 space-y-6">
-          <Card className="border-[var(--border)] shadow-xs">
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <KeyRound className="h-5 w-5 text-[var(--primary)]" />
-                <CardTitle className="text-lg font-bold">Account Security</CardTitle>
-              </div>
-              <CardDescription className="text-xs text-[var(--muted-foreground)]">
-                Update your login password regularly to protect your BMS access
-              </CardDescription>
-            </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="divide-y divide-[var(--border)]">
+              {PROFILE_FIELDS.map((field) => {
+                const isEditing = editingField === field.key;
+                const rawVal = user?.[field.key];
+                const displayVal = field.formatDisplay
+                  ? field.formatDisplay(rawVal)
+                  : rawVal || 'Not provided';
 
-            <CardContent>
-              <form onSubmit={handlePasswordSubmit} className="space-y-4">
-                {passwordError && (
-                  <div className="flex items-center gap-2 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-400">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    <span>{passwordError}</span>
-                  </div>
-                )}
+                return (
+                  <div
+                    key={field.key}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-3 text-sm"
+                  >
+                    <div className="flex items-center gap-2 text-[var(--muted-foreground)] text-xs shrink-0">
+                      {field.icon}
+                      <span>{field.label}</span>
+                    </div>
 
-                <FormField label="Current Password" required htmlFor="currentPassword">
-                  <div className="relative">
-                    <Input
-                      id="currentPassword"
-                      type={showCurrent ? 'text' : 'password'}
-                      placeholder="Enter current password"
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      disabled={changingPassword}
-                      className="pr-9"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowCurrent(!showCurrent)}
-                      className="absolute right-3 top-2.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                    >
-                      {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </FormField>
-
-                <FormField label="New Password" required hint="Minimum 8 characters" htmlFor="newPassword">
-                  <div className="relative">
-                    <Input
-                      id="newPassword"
-                      type={showNew ? 'text' : 'password'}
-                      placeholder="Enter new password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      disabled={changingPassword}
-                      className="pr-9"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowNew(!showNew)}
-                      className="absolute right-3 top-2.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                    >
-                      {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </FormField>
-
-                <FormField label="Confirm New Password" required htmlFor="confirmPassword">
-                  <Input
-                    id="confirmPassword"
-                    type="password"
-                    placeholder="Re-enter new password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    disabled={changingPassword}
-                  />
-                </FormField>
-
-                <div className="pt-2">
-                  <Button type="submit" disabled={changingPassword} className="w-full">
-                    {changingPassword ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Updating Password...
-                      </>
+                    {isEditing ? (
+                      <form
+                        onSubmit={(e) => handleSaveField(e, field.key)}
+                        className="flex items-center gap-1.5 w-full sm:w-80"
+                      >
+                        <Input
+                          type={field.type || 'text'}
+                          value={draftValue}
+                          placeholder={field.placeholder}
+                          onChange={(e) => setDraftValue(e.target.value)}
+                          disabled={savingField}
+                          autoFocus
+                          className="h-8 text-xs"
+                        />
+                        <Button
+                          type="submit"
+                          size="icon"
+                          className="h-8 w-8 shrink-0"
+                          disabled={savingField}
+                          aria-label={`Save ${field.label}`}
+                        >
+                          {savingField ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Check className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 shrink-0"
+                          onClick={cancelEditing}
+                          disabled={savingField}
+                          aria-label={`Cancel editing ${field.label}`}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </form>
                     ) : (
-                      'Update Password'
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-[var(--foreground)]">
+                          {displayVal}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                          onClick={() => startEditing(field.key)}
+                          aria-label={`Edit ${field.label}`}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     )}
-                  </Button>
+                  </div>
+                );
+              })}
+
+              <div className="flex items-center justify-between py-3 text-sm">
+                <div className="flex items-center gap-2 text-[var(--muted-foreground)] text-xs">
+                  <Shield className="h-4 w-4" />
+                  <span>Email Verification</span>
                 </div>
-              </form>
-            </CardContent>
-          </Card>
-        </div>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-green-600 dark:text-green-400">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {user?.isEmailVerified ? 'Verified' : 'Pending'}
+                </span>
+              </div>
+
+              <div className="py-3 text-sm space-y-2">
+                <div className="flex items-center gap-2 text-[var(--muted-foreground)] text-xs">
+                  <Shield className="h-4 w-4" />
+                  <span>Assigned Permissions & Roles</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {userRoles.map((role) => (
+                    <StatusBadge key={role} status={role} />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

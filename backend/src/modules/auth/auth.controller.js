@@ -3,6 +3,7 @@ import {
   registerGuest,
   currentUser,
   refreshAccessToken,
+  updateMyProfile,
 } from "./auth.service.js";
 import prisma from "../../config/prisma.js";
 import bcrypt from "bcrypt";
@@ -66,6 +67,20 @@ export const myUser = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: "Current user retrieved",
+      data: result,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const updateMe = async (req, res, next) => {
+  try {
+    const userId = req.user.id || req.user.userId;
+    const result = await updateMyProfile(userId, req.body);
+    return res.status(200).json({
+      success: true,
+      message: "Profile updated successfully",
       data: result,
     });
   } catch (err) {

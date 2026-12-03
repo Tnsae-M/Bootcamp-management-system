@@ -283,3 +283,123 @@ export const refreshAccessToken = async (tokenString, deps = {}) => {
     user: { ...sanitized, roles },
   };
 };
+
+/**
+ * Updates the authenticated user's own profile fields
+ */
+export const updateMyProfile = async (userId, input = {}, deps = {}) => {
+  if (!userId) {
+    const err = new Error("User ID is required");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const allowedKeys = ["fullName", "email", "universityId", "department", "telegramUsername"];
+  const providedKeys = allowedKeys.filter((k) => input[k] !== undefined);
+  if (providedKeys.length === 0) {
+    const err = new Error("At least one profile field is required");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const data = {};
+
+  if (input.fullName !== undefined) {
+    const trimmedName = String(input.fullName).trim();
+    if (!trimmedName) {
+      const err = new Error("Full name cannot be empty");
+      err.statusCode = 400;
+      throw err;
+    }
+    data.fullName = trimmedName;
+  }
+
+  if (input.email !== undefined) {
+    const normalizedEmail = String(input.email).toLowerCase().trim();
+    if (!validateEmail(normalizedEmail)) {
+      const err = new Error("Please provide a valid email address.");
+      err.statusCode = 400;
+      throw err;
+    }
+    if (deps.db) {
+      const conflict = deps.db.find(
+        (u) => u.id !== userId && u.email.toLowerCase() === normalizedEmail
+      );
+      if (conflict) {
+        const err = new Error("Email already exists");
+        err.statusCode = 409;
+        throw err;
+      }
+    } else if (prisma) {
+      const conflict = await prisma.user.findFirst({
+        where: { email: normalizedEmail, id: { not: userId } },
+      });
+      if (conflict) {
+        const err = new Error("Email already exists");
+        err.statusCode = 409;
+        throw err;
+      }
+    }
+    data.email = normalizedEmail;
+  }
+
+  if (input.universityId !== undefined) {
+    const trimmedUni = input.universityId ? String(input.universityId).trim() : null;
+    if (trimmedUni) {
+      if (deps.db) {
+        const conflict = deps.db.find(
+          (u) => u.id !== userId && u.universityId === trimmedUni
+        );
+        if (conflict) {
+          const err = new Error("University ID already exists");
+          err.statusCode = 409;
+          throw err;
+        }
+      } else if (prisma) {
+        const conflict = await prisma.user.findFirst({
+          where: { universityId: trimmedUni, id: { not: userId } },
+        });
+        if (conflict) {
+          const err = new Error("University ID already exists");
+          err.statusCode = 409;
+          throw err;
+        }
+      }
+    }
+    data.universityId = trimmedUni;
+  }
+
+  if (input.department !== undefined) {
+    data.department = input.department ? String(input.department).trim() : null;
+  }
+
+  if (input.telegramUsername !== undefined) {
+    const rawTg = input.telegramUsername ? String(input.telegramUsername).trim() : "";
+    const cleanTg = rawTg.replace(/^@+/, "");
+    data.telegramUsername = cleanTg || null;
+  }
+
+  let updated;
+  if (deps.db) {
+    const idx = deps.db.findIndex((u) => u.id === userId);
+    if (idx === -1) {
+      const err = new Error("User not found");
+      err.statusCode = 404;
+      throw err;
+    }
+    deps.db[idx] = { ...deps.db[idx], ...data };
+    updated = deps.db[idx];
+  } else {
+    updated = await prisma.user.update({
+      where: { id: userId },
+      data,
+      include: { roleAssignments: true },
+    });
+  }
+
+  const roleAssignments = updated.roleAssignments || [];
+  const roles = roleAssignments.map((a) => a.role);
+  const { passwordHash, passwordResetToken, ...sanitized } = updated;
+
+  return { ...sanitized, roles };
+};
