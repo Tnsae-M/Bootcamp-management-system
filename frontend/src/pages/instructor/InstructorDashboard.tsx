@@ -14,6 +14,8 @@ import {
   Calendar,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAppSelector } from '@/app/hooks';
+import { filterInstructorBootcamps } from '@/utils/scope';
 import { sessionsService } from '@/services/sessions.service';
 import { tasksService } from '@/services/tasks.service';
 import { submissionsService } from '@/services/submissions.service';
@@ -29,6 +31,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function InstructorDashboard() {
   const navigate = useNavigate();
+  const user = useAppSelector((s) => s.auth.user);
 
   const [sessions, setSessions] = useState<Session[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -54,7 +57,7 @@ export default function InstructorDashboard() {
       setSessions(sessList);
       setTasks(taskList);
       setSubmissions(subArrays.flat());
-      setBootcamps(bcList);
+      setBootcamps(filterInstructorBootcamps(bcList, user));
     } catch {
       toast.error('Failed to load instructor metrics');
     } finally {

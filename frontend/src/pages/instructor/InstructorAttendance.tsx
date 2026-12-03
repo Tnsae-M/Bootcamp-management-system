@@ -10,9 +10,12 @@ import {
   Search,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAppSelector } from '@/app/hooks';
+import { filterInstructorBootcamps } from '@/utils/scope';
 import { sessionsService } from '@/services/sessions.service';
 import { attendanceService } from '@/services/attendance.service';
-import { Session, AttendanceRecord } from '@/types';
+import { bootcampsService } from '@/services/bootcamps.service';
+import { Session, AttendanceRecord, Bootcamp } from '@/types';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -25,7 +28,10 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function InstructorAttendance() {
+  const user = useAppSelector((s) => s.auth.user);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [bootcamps, setBootcamps] = useState<Bootcamp[]>([]);
+  const [selectedBootcampId, setSelectedBootcampId] = useState<string>('ALL');
   const [selectedSessionId, setSelectedSessionId] = useState<string>('');
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -45,7 +51,11 @@ export default function InstructorAttendance() {
   const loadSessions = async () => {
     setLoading(true);
     try {
-      const sessList = await sessionsService.getSessions();
+      const [sessList, bcList] = await Promise.all([
+        sessionsService.getSessions(),
+        bootcampsService.getBootcamps().catch(() => []),
+      ]);
+      setBootcamps(filterInstructorBootcamps(bcList, user));
       setSessions(sessList);
       if (sessList.length > 0) {
         const firstId = sessList[0].id;
@@ -100,7 +110,12 @@ export default function InstructorAttendance() {
     }
   };
 
-  const selectedSession = sessions.find((s) => s.id === selectedSessionId);
+  const filteredSessions =
+    selectedBootcampId === 'ALL'
+      ? sessions
+      : sessions.filter((s) => s.bootcampId === selectedBootcampId);
+
+  const selectedSession = filteredSessions.find((s) => s.id === selectedSessionId);
 
   return (
     <div className="space-y-6">
@@ -109,24 +124,56 @@ export default function InstructorAttendance() {
         description="Review student check-ins per session, audit time-stamps, and manually override excused absences"
       />
 
-      {/* Session Filter Dropdown */}
+      {/* Bootcamp & Session Filter Dropdowns */}
       <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-[var(--muted-foreground)]">Select Session:</span>
-          <select
-            value={selectedSessionId}
-            onChange={(e) => {
-              setSelectedSessionId(e.target.value);
-              loadRecords(e.target.value);
-            }}
-            className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs text-[var(--foreground)]"
-          >
-            {sessions.map((sess) => (
-              <option key={sess.id} value={sess.id}>
-                {sess.title} ({sess.date ? new Date(sess.date).toLocaleDateString() : 'TBA'})
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-center gap-3">
+          {bootcamps.length > 0 && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-[var(--muted-foreground)]">Bootcamp:</span>
+              <select
+                value={selectedBootcampId}
+                onChange={(e) => {
+                  const nextBc = e.target.value;
+                  setSelectedBootcampId(nextBc);
+                  const nextSessions =
+                    nextBc === 'ALL' ? sessions : sessions.filter((s) => s.bootcampId === nextBc);
+                  if (nextSessions.length > 0) {
+                    setSelectedSessionId(nextSessions[0].id);
+                    loadRecords(nextSessions[0].id);
+                  } else {
+                    setSelectedSessionId('');
+                    setRecords([]);
+                  }
+                }}
+                className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs text-[var(--foreground)]"
+              >
+                <option value="ALL">All Assigned Bootcamps</option>
+                {bootcamps.map((bc) => (
+                  <option key={bc.id} value={bc.id}>
+                    {bc.title || bc.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-[var(--muted-foreground)]">Select Session:</span>
+            <select
+              value={selectedSessionId}
+              onChange={(e) => {
+                setSelectedSessionId(e.target.value);
+                loadRecords(e.target.value);
+              }}
+              className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs text-[var(--foreground)]"
+            >
+              {filteredSessions.map((sess) => (
+                <option key={sess.id} value={sess.id}>
+                  {sess.title} ({sess.date ? new Date(sess.date).toLocaleDateString() : 'TBA'})
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <p className="text-xs text-[var(--muted-foreground)]">

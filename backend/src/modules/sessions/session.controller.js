@@ -52,7 +52,10 @@ export const getSessions = async (req, res, next) => {
     if (req.query.bootcampId) filters.bootcampId = req.query.bootcampId;
     if (req.query.status) filters.status = req.query.status;
 
-    const sessions = await sessionService.getSessions(filters);
+    const sessions = await sessionService.getSessions(filters, {
+      user: req.user,
+      activeRole: req.headers["x-active-role"],
+    });
     return res.status(200).json({
       success: true,
       data: sessions,
@@ -76,7 +79,10 @@ export const getSessionById = async (req, res, next) => {
 
 export const getSessionsByBootcamp = async (req, res, next) => {
   try {
-    const sessions = await sessionService.getSessionsByBootcamp(req.params.bootcampId);
+    const sessions = await sessionService.getSessionsByBootcamp(req.params.bootcampId, {
+      user: req.user,
+      activeRole: req.headers["x-active-role"],
+    });
     return res.status(200).json({
       success: true,
       data: sessions,

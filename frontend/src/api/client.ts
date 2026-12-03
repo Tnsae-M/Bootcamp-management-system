@@ -43,6 +43,14 @@ apiClient.interceptors.request.use(
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    if (typeof window !== 'undefined' && window.localStorage && config.headers) {
+      try {
+        const activeRole = localStorage.getItem('activeRole');
+        if (activeRole) {
+          config.headers['X-Active-Role'] = activeRole;
+        }
+      } catch {}
+    }
     return config;
   },
   (error) => Promise.reject(error)

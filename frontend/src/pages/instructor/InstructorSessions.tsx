@@ -12,6 +12,8 @@ import {
   Copy,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAppSelector } from '@/app/hooks';
+import { filterInstructorBootcamps } from '@/utils/scope';
 import { sessionsService } from '@/services/sessions.service';
 import { attendanceService } from '@/services/attendance.service';
 import { bootcampsService } from '@/services/bootcamps.service';
@@ -28,8 +30,10 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function InstructorSessions() {
+  const user = useAppSelector((s) => s.auth.user);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [bootcamps, setBootcamps] = useState<Bootcamp[]>([]);
+  const [selectedBootcampId, setSelectedBootcampId] = useState<string>('ALL');
   const [loading, setLoading] = useState(true);
 
   // Create Session Modal
@@ -66,10 +70,11 @@ export default function InstructorSessions() {
         sessionsService.getSessions().catch(() => []),
         bootcampsService.getBootcamps().catch(() => []),
       ]);
+      const assignedBootcamps = filterInstructorBootcamps(bcList, user);
       setSessions(sessList);
-      setBootcamps(bcList);
-      if (bcList.length > 0 && !sessionForm.bootcampId) {
-        setSessionForm((prev) => ({ ...prev, bootcampId: bcList[0].id }));
+      setBootcamps(assignedBootcamps);
+      if (assignedBootcamps.length > 0 && !sessionForm.bootcampId) {
+        setSessionForm((prev) => ({ ...prev, bootcampId: assignedBootcamps[0].id }));
       }
     } catch {
       toast.error('Failed to load session schedule');
@@ -142,6 +147,11 @@ export default function InstructorSessions() {
     }
   };
 
+  const visibleSessions =
+    selectedBootcampId === 'ALL'
+      ? sessions
+      : sessions.filter((s) => s.bootcampId === selectedBootcampId);
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -155,6 +165,32 @@ export default function InstructorSessions() {
         }
       />
 
+      {/* Bootcamp Scope Filter */}
+      {bootcamps.length > 0 && (
+        <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-[var(--muted-foreground)]">
+              Filter by Bootcamp:
+            </span>
+            <select
+              value={selectedBootcampId}
+              onChange={(e) => setSelectedBootcampId(e.target.value)}
+              className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs text-[var(--foreground)]"
+            >
+              <option value="ALL">All Assigned Bootcamps ({bootcamps.length})</option>
+              {bootcamps.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.title || b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="text-xs text-[var(--muted-foreground)]">
+            Showing {visibleSessions.length} session{visibleSessions.length === 1 ? '' : 's'}
+          </p>
+        </div>
+      )}
+
       {loading ? (
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -164,11 +200,11 @@ export default function InstructorSessions() {
             </Card>
           ))}
         </div>
-      ) : sessions.length === 0 ? (
+      ) : visibleSessions.length === 0 ? (
         <EmptyState
           icon={<FolderKanban className="h-10 w-10" />}
           title="No Sessions Scheduled"
-          description="Create your first session to begin lecturing and collecting attendance."
+          description="No sessions found for your assigned bootcamp selection."
           action={{
             label: 'Schedule First Session',
             onClick: () => setCreateModalOpen(true),
@@ -176,7 +212,7 @@ export default function InstructorSessions() {
         />
       ) : (
         <div className="space-y-3">
-          {sessions.map((sess) => (
+          {visibleSessions.map((sess) => (
             <Card key={sess.id} className="border-[var(--border)] shadow-xs">
               <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">

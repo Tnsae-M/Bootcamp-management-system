@@ -1,4 +1,8 @@
 import prisma from "../../config/prisma.js";
+import {
+  resolveVisibleBootcampIds,
+  applyBootcampScopeToFilters,
+} from "../../utils/scopeVisibility.js";
 
 const buildError = (msg, statusCode = 400) => {
   const err = new Error(msg);
@@ -143,9 +147,17 @@ export const rejectSession = async (sessionId, adminId, note) => {
   });
 };
 
-export const getSessions = async (filters = {}) => {
-  return await prisma.session.findMany({
-    where: filters,
+export const getSessions = async (filters = {}, { user = null, activeRole = null, db = prisma } = {}) => {
+  let where = { ...filters };
+  if (user) {
+    const allowedBootcampIds = await resolveVisibleBootcampIds(user, { activeRole, db });
+    const scoped = applyBootcampScopeToFilters(filters, allowedBootcampIds);
+    if (scoped.empty) return [];
+    where = scoped.where;
+  }
+
+  return await db.session.findMany({
+    where,
     include: {
       bootcamp: { select: { id: true, title: true, division: true } },
       instructor: { select: { id: true, fullName: true, email: true } },
@@ -155,8 +167,8 @@ export const getSessions = async (filters = {}) => {
   });
 };
 
-export const getSessionsByBootcamp = async (bootcampId) => {
-  return await getSessions({ bootcampId });
+export const getSessionsByBootcamp = async (bootcampId, context = {}) => {
+  return await getSessions({ bootcampId }, context);
 };
 
 export const getSessionById = async (id) => {

@@ -13,6 +13,8 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAppSelector } from '@/app/hooks';
+import { filterInstructorBootcamps } from '@/utils/scope';
 import { tasksService } from '@/services/tasks.service';
 import { bootcampsService } from '@/services/bootcamps.service';
 import { Task, Bootcamp } from '@/types';
@@ -28,9 +30,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function InstructorTasks() {
   const navigate = useNavigate();
+  const user = useAppSelector((s) => s.auth.user);
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [bootcamps, setBootcamps] = useState<Bootcamp[]>([]);
+  const [selectedBootcampId, setSelectedBootcampId] = useState<string>('ALL');
   const [loading, setLoading] = useState(true);
 
   // Create Task Modal
@@ -57,10 +61,11 @@ export default function InstructorTasks() {
         tasksService.getTasks().catch(() => []),
         bootcampsService.getBootcamps().catch(() => []),
       ]);
+      const assignedBootcamps = filterInstructorBootcamps(bcList, user);
       setTasks(taskList);
-      setBootcamps(bcList);
-      if (bcList.length > 0 && !taskForm.bootcampId) {
-        setTaskForm((prev) => ({ ...prev, bootcampId: bcList[0].id }));
+      setBootcamps(assignedBootcamps);
+      if (assignedBootcamps.length > 0 && !taskForm.bootcampId) {
+        setTaskForm((prev) => ({ ...prev, bootcampId: assignedBootcamps[0].id }));
       }
     } catch {
       toast.error('Failed to load tasks bank');
@@ -120,6 +125,11 @@ export default function InstructorTasks() {
     }
   };
 
+  const visibleTasks =
+    selectedBootcampId === 'ALL'
+      ? tasks
+      : tasks.filter((t) => t.bootcampId === selectedBootcampId);
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -133,6 +143,32 @@ export default function InstructorTasks() {
         }
       />
 
+      {/* Bootcamp Scope Filter */}
+      {bootcamps.length > 0 && (
+        <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-[var(--muted-foreground)]">
+              Filter by Bootcamp:
+            </span>
+            <select
+              value={selectedBootcampId}
+              onChange={(e) => setSelectedBootcampId(e.target.value)}
+              className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs text-[var(--foreground)]"
+            >
+              <option value="ALL">All Assigned Bootcamps ({bootcamps.length})</option>
+              {bootcamps.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.title || b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="text-xs text-[var(--muted-foreground)]">
+            Showing {visibleTasks.length} assignment{visibleTasks.length === 1 ? '' : 's'}
+          </p>
+        </div>
+      )}
+
       {loading ? (
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -142,11 +178,11 @@ export default function InstructorTasks() {
             </Card>
           ))}
         </div>
-      ) : tasks.length === 0 ? (
+      ) : visibleTasks.length === 0 ? (
         <EmptyState
           icon={<CheckSquare className="h-10 w-10" />}
           title="No Tasks Found"
-          description="You haven't authored any assignments for your cohorts yet."
+          description="No assignments found for your selected bootcamp filter."
           action={{
             label: 'Create First Task',
             onClick: () => setCreateModalOpen(true),
@@ -154,7 +190,7 @@ export default function InstructorTasks() {
         />
       ) : (
         <div className="space-y-3">
-          {tasks.map((task) => (
+          {visibleTasks.map((task) => (
             <Card key={task.id} className="border-[var(--border)] shadow-xs">
               <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">

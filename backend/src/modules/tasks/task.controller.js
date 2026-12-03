@@ -19,7 +19,10 @@ export const getTasks = async (req, res, next) => {
     if (req.query.bootcampId) filters.bootcampId = req.query.bootcampId;
     if (req.query.type) filters.type = req.query.type;
 
-    const tasks = await taskService.getTasks(filters);
+    const tasks = await taskService.getTasks(filters, {
+      user: req.user,
+      activeRole: req.headers["x-active-role"],
+    });
     return res.status(200).json({
       success: true,
       data: tasks,

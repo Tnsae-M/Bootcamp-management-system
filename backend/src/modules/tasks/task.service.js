@@ -1,4 +1,8 @@
 import prisma from "../../config/prisma.js";
+import {
+  resolveVisibleBootcampIds,
+  applyBootcampScopeToFilters,
+} from "../../utils/scopeVisibility.js";
 
 const buildError = (msg, code = 400) => {
   const err = new Error(msg);
@@ -120,9 +124,17 @@ export const createTask = async (data) => {
   });
 };
 
-export const getTasks = async (filters = {}) => {
-  return await prisma.task.findMany({
-    where: filters,
+export const getTasks = async (filters = {}, { user = null, activeRole = null, db = prisma } = {}) => {
+  let where = { ...filters };
+  if (user) {
+    const allowedBootcampIds = await resolveVisibleBootcampIds(user, { activeRole, db });
+    const scoped = applyBootcampScopeToFilters(filters, allowedBootcampIds);
+    if (scoped.empty) return [];
+    where = scoped.where;
+  }
+
+  return await db.task.findMany({
+    where,
     include: {
       bootcamp: { select: { id: true, title: true } },
       _count: { select: { submissions: true } },
@@ -131,8 +143,8 @@ export const getTasks = async (filters = {}) => {
   });
 };
 
-export const getTasksByBootcamp = async (bootcampId) => {
-  return await getTasks({ bootcampId });
+export const getTasksByBootcamp = async (bootcampId, context = {}) => {
+  return await getTasks({ bootcampId }, context);
 };
 
 export const getTaskById = async (id) => {
