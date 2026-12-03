@@ -88,6 +88,38 @@ export const refresh = async (req, res, next) => {
   }
 };
 
+export const getSession = async (req, res) => {
+  const token = req.cookies?.refreshToken;
+  if (!token) {
+    return res.status(200).json({
+      success: true,
+      data: { authenticated: false, accessToken: null, user: null },
+    });
+  }
+
+  try {
+    const result = await refreshAccessToken(token);
+    return res.status(200).json({
+      success: true,
+      data: {
+        authenticated: true,
+        accessToken: result.accessToken,
+        user: result.user,
+      },
+    });
+  } catch {
+    res.clearCookie("refreshToken", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+    });
+    return res.status(200).json({
+      success: true,
+      data: { authenticated: false, accessToken: null, user: null },
+    });
+  }
+};
+
 export const logout = async (req, res) => {
   res.clearCookie("refreshToken", {
     httpOnly: true,

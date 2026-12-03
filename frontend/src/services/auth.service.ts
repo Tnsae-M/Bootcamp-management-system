@@ -17,6 +17,11 @@ export const authService = {
     return res.data || res;
   },
 
+  getSession: async (): Promise<{ authenticated: boolean; accessToken: string | null; user: User | null }> => {
+    const res: any = await apiClient.get('/auth/session');
+    return res.data || res;
+  },
+
   logout: async (): Promise<void> => {
     try {
       await apiClient.post('/auth/logout');

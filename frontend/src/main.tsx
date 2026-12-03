@@ -14,7 +14,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <ThemeProvider defaultTheme="system" storageKey="bms-ui-theme">
         <BrowserRouter>
           <App />
-          <Toaster position="top-right" richColors closeButton duration={4000} />
+          <Toaster position="top-right" richColors duration={4000} />
         </BrowserRouter>
       </ThemeProvider>
     </Provider>

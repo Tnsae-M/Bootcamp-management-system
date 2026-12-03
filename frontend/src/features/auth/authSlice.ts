@@ -1,6 +1,6 @@
 import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit';
 import { authService } from '../../services/auth.service';
-import { setAccessToken } from '../../api/client';
+import { setAccessToken, getAccessToken } from '../../api/client';
 import type { User } from '../../types';
 
 interface AuthState {
@@ -88,8 +88,19 @@ export const fetchCurrentUser = createAsyncThunk(
   'auth/fetchCurrentUser',
   async (_, { rejectWithValue }) => {
     try {
-      const user = await authService.getCurrentUser();
-      return user;
+      const existingToken = getAccessToken();
+      if (existingToken) {
+        const user = await authService.getCurrentUser();
+        return { user, accessToken: existingToken };
+      }
+
+      const session = await authService.getSession();
+      if (session?.authenticated && session.user && session.accessToken) {
+        setAccessToken(session.accessToken);
+        return { user: session.user, accessToken: session.accessToken };
+      }
+
+      return { user: null, accessToken: null };
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.message || 'Session expired');
     }
@@ -180,11 +191,22 @@ const authSlice = createSlice({
       })
       .addCase(fetchCurrentUser.fulfilled, (state, action) => {
         state.isInitializing = false;
-        state.user = action.payload;
-        state.isAuthenticated = true;
-        if (!state.activeRole && action.payload?.roles) {
-          state.activeRole = getHighestRole(action.payload.roles);
-          if (state.activeRole) setStorageItem('activeRole', state.activeRole);
+        const { user, accessToken } = action.payload || {};
+        if (user) {
+          state.user = user;
+          state.token = accessToken || state.token;
+          state.isAuthenticated = true;
+          if (!state.activeRole && user.roles) {
+            state.activeRole = getHighestRole(user.roles);
+            if (state.activeRole) setStorageItem('activeRole', state.activeRole);
+          }
+        } else {
+          state.isAuthenticated = false;
+          state.user = null;
+          state.token = null;
+          state.activeRole = null;
+          setAccessToken(null);
+          removeStorageItem('activeRole');
         }
       })
       .addCase(fetchCurrentUser.rejected, (state) => {

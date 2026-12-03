@@ -50,7 +50,7 @@ function DashboardLayout() {
         />
 
         {/* Page content — padded below fixed navbar */}
-        <main className="flex-1 pt-16 p-4 md:p-6">
+        <main className="flex-1 px-4 pb-6 pt-20 md:px-6 md:pb-8 md:pt-[88px]">
           <Outlet />
         </main>
       </div>

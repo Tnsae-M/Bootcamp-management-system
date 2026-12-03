@@ -280,6 +280,6 @@ export const refreshAccessToken = async (tokenString, deps = {}) => {
 
   return {
     accessToken,
-    user: sanitized,
+    user: { ...sanitized, roles },
   };
 };
