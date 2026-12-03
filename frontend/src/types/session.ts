@@ -17,6 +17,12 @@ export interface Session {
   durationH?: number;
   status: SessionStatus | string;
   instructor?: User;
+  bootcamp?: {
+    id: string;
+    title?: string;
+    name?: string;
+    division?: { id: string; name: string; slug?: string };
+  };
   createdAt?: string;
 }
 

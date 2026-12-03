@@ -132,6 +132,10 @@ export const openWindow = async (sessionId, instructorId, windowMinutes = 30) =>
 };
 
 export const submitCode = async (sessionId, userId, code) => {
+  if (!sessionId || !String(code || "").trim()) {
+    throw buildError("Session ID and attendance code are required", 400);
+  }
+
   const activeCode = await prisma.attendanceCode.findUnique({
     where: { sessionId },
   });

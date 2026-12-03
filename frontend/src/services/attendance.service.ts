@@ -6,7 +6,7 @@ export const attendanceService = {
     return apiClient.post('/attendance/open-window', payload);
   },
 
-  submitCode: async (payload: { code: string; sessionId?: string }): Promise<any> => {
+  submitCode: async (payload: { code: string; sessionId: string }): Promise<any> => {
     return apiClient.post('/attendance/submit', payload);
   },
 

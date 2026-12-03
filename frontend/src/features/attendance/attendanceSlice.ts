@@ -30,7 +30,7 @@ export const openAttendanceWindow = createAsyncThunk(
 
 export const submitAttendanceCode = createAsyncThunk(
   'attendance/submitCode',
-  async (payload: { code: string; sessionId?: string }, { rejectWithValue }) => {
+  async (payload: { code: string; sessionId: string }, { rejectWithValue }) => {
     try {
       const res = await attendanceService.submitCode(payload);
       return res.data || res;

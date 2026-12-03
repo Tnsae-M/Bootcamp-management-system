@@ -2,7 +2,8 @@ import { describe, test, expect } from "vitest";
 import {
   determineAttendanceStatus,
   verifyAndRecordAttendance,
-  overrideAttendanceRecord
+  overrideAttendanceRecord,
+  submitCode
 } from "../src/modules/attendance/attendance.service.js";
 
 describe("attendance.service - determineAttendanceStatus", () => {
@@ -139,5 +140,14 @@ describe("attendance.service - overrideAttendanceRecord", () => {
 
     expect(updated.status).toBe("EXCUSED");
     expect(updated.overrideNote).toBe("Medical letter submitted to division lead");
+  });
+
+  test("submitCode rejects missing sessionId or empty code with 400", async () => {
+    await expect(submitCode(undefined, "u-1", "749201")).rejects.toThrow(
+      "Session ID and attendance code are required"
+    );
+    await expect(submitCode("sess-1", "u-1", "   ")).rejects.toThrow(
+      "Session ID and attendance code are required"
+    );
   });
 });
