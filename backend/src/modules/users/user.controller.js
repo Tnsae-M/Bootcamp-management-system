@@ -1,18 +1,91 @@
 import * as userService from "./user.service.js";
 
-const normalizeRoles = (rolesInput) => {
-  if (!rolesInput) return ['STUDENT'];
+const VALID_ROLES = ["SUPER_ADMIN", "DIVISION_ADMIN", "INSTRUCTOR", "STUDENT", "GUEST"];
+const VALID_SCOPES = ["GLOBAL", "DIVISION", "BOOTCAMP"];
+
+export const normalizeRole = (roleInput) => {
+  const r = String(roleInput || "").trim().toUpperCase();
+  if (r === "SUPER" || r === "SUPERADMIN" || r === "SUPER_ADMIN" || r === "SUPER-ADMIN" || r === "SUPER ADMIN") {
+    return "SUPER_ADMIN";
+  }
+  if (r === "ADMIN" || r === "DIVISION ADMIN" || r === "DIVISION_ADMIN" || r === "DIVISION-ADMIN") {
+    return "DIVISION_ADMIN";
+  }
+  return VALID_ROLES.includes(r) ? r : null;
+};
+
+export const normalizeRoles = (rolesInput) => {
+  if (!rolesInput) return ["GUEST"];
   const inputs = Array.isArray(rolesInput) ? rolesInput : [rolesInput];
-  const validRoles = ["SUPER ADMIN", "ADMIN", "INSTRUCTOR", "STUDENT"];
-  const normalized = inputs
-    .map(r => String(r).trim().toUpperCase())
-    .map(r => {
-      if (r === 'SUPER' || r === 'SUPERADMIN' || r === 'SUPER_ADMIN' || r === 'SUPER-ADMIN') return 'SUPER ADMIN';
-      return r;
-    })
-    .filter(r => validRoles.includes(r));
-  return normalized.length > 0 ? [...new Set(normalized)] : ['STUDENT'];
-}
+  const normalized = inputs.map(normalizeRole).filter(Boolean);
+  return normalized.length > 0 ? [...new Set(normalized)] : ["GUEST"];
+};
+
+export const normalizeRoleAssignments = (assignmentsInput) => {
+  if (!Array.isArray(assignmentsInput) || assignmentsInput.length === 0) {
+    const err = new Error("At least one role assignment is required");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const seen = new Set();
+  const normalized = [];
+
+  for (const item of assignmentsInput) {
+    const role = normalizeRole(item?.role);
+    if (!role) {
+      const err = new Error(`Invalid role: ${item?.role}`);
+      err.statusCode = 400;
+      throw err;
+    }
+
+    let scopeType = item?.scopeType ? String(item.scopeType).trim().toUpperCase() : null;
+    let scopeId = item?.scopeId ? String(item.scopeId).trim() : null;
+
+    if (role === "SUPER_ADMIN" || role === "GUEST") {
+      scopeType = "GLOBAL";
+      scopeId = null;
+    } else if (role === "DIVISION_ADMIN") {
+      if (scopeType && scopeType !== "DIVISION") {
+        const err = new Error("DIVISION_ADMIN must use DIVISION scope");
+        err.statusCode = 400;
+        throw err;
+      }
+      scopeType = "DIVISION";
+      if (!scopeId) {
+        const err = new Error("DIVISION_ADMIN requires a target division (scopeId)");
+        err.statusCode = 400;
+        throw err;
+      }
+    } else if (role === "INSTRUCTOR" || role === "STUDENT") {
+      if (scopeType && scopeType !== "BOOTCAMP") {
+        const err = new Error(`${role} must use BOOTCAMP scope`);
+        err.statusCode = 400;
+        throw err;
+      }
+      scopeType = "BOOTCAMP";
+      if (!scopeId) {
+        const err = new Error(`${role} requires a target bootcamp (scopeId)`);
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+
+    if (!VALID_SCOPES.includes(scopeType)) {
+      const err = new Error(`Invalid scopeType: ${scopeType}`);
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const dedupeKey = `${role}:${scopeType}:${scopeId || ""}`;
+    if (!seen.has(dedupeKey)) {
+      seen.add(dedupeKey);
+      normalized.push({ role, scopeType, scopeId });
+    }
+  }
+
+  return normalized;
+};
 
 /**
  * @desc    Create a new user
@@ -21,32 +94,30 @@ const normalizeRoles = (rolesInput) => {
  */
 export const createUser = async (req, res, next) => {
   try {
-    // enforce role creation rules:
-    // - super admin (creator) can only create users with role 'admin'
-    // - admin (creator) can only create 'instructor' or 'student'
-    const creatorRoles = req.user && req.user.roles ? req.user.roles.map(r => String(r).toUpperCase()) : [];
+    const creatorRoles = req.user && req.user.roles ? req.user.roles.map(r => normalizeRole(r)).filter(Boolean) : [];
     const requestedRoles = normalizeRoles(req.body.roles || req.body.role);
 
-    const isSuperAdmin = creatorRoles.includes('SUPER ADMIN');
-    const isAdmin = creatorRoles.includes('ADMIN');
+    const isSuperAdmin = creatorRoles.includes("SUPER_ADMIN");
+    const isAdmin = creatorRoles.includes("DIVISION_ADMIN");
 
     if (isSuperAdmin) {
       // Super admin can create anyone
     } else if (isAdmin) {
-      // admin can only create instructor or student
-      if (requestedRoles.some(r => ['ADMIN', 'SUPER ADMIN'].includes(r))) {
-        const error = new Error('Admin may only create users with role `instructor` or `student`.');
+      if (requestedRoles.some(r => ["DIVISION_ADMIN", "SUPER_ADMIN"].includes(r))) {
+        const error = new Error("Admin may only create users with role `INSTRUCTOR`, `STUDENT`, or `GUEST`.");
         error.statusCode = 403;
         throw error;
       }
     } else {
-      const error = new Error('Insufficient permissions to create users.');
+      const error = new Error("Insufficient permissions to create users.");
       error.statusCode = 403;
       throw error;
     }
 
-    // ensure the role written is normalized
     const payload = { ...req.body, roles: requestedRoles };
+    if (req.body.roleAssignments) {
+      payload.roleAssignments = normalizeRoleAssignments(req.body.roleAssignments);
+    }
     delete payload.role;
 
     const user = await userService.createUser(payload);
@@ -57,7 +128,6 @@ export const createUser = async (req, res, next) => {
       data: user,
     });
   } catch (error) {
-    // Pass the error to the global Express error handler
     next(error);
   }
 };
@@ -71,7 +141,8 @@ export const getAllUsers = async (req, res, next) => {
   try {
     const filters = {};
     if (req.query.role) {
-      filters.roles = { $in: [String(req.query.role).toUpperCase()] };
+      const normalized = normalizeRole(req.query.role);
+      if (normalized) filters.role = normalized;
     }
     if (req.query.status) filters.status = req.query.status;
 
@@ -101,34 +172,38 @@ export const getUserById = async (req, res, next) => {
 };
 
 /**
- * @desc    Update user details
+ * @desc    Update user details and/or scoped role assignments
  * @route   PUT /api/users/:id
  * @access  Private (Admin)
  */
 export const updateUser = async (req, res, next) => {
   try {
-    // Permission Logic:
-    // 1. Super Admin can do everything.
-    // 2. Admin can update users, but cannot assign 'admin' or 'super admin' roles.
-    const updaterRoles = req.user && req.user.roles ? req.user.roles.map(r => String(r).toUpperCase()) : [];
-    const isSuperAdmin = updaterRoles.includes('SUPER ADMIN');
-    const isAdmin = updaterRoles.includes('ADMIN');
+    const updaterRoles = req.user && req.user.roles ? req.user.roles.map(r => normalizeRole(r)).filter(Boolean) : [];
+    const isSuperAdmin = updaterRoles.includes("SUPER_ADMIN");
 
     const updateData = { ...req.body };
-    if (updateData.roles || updateData.role) {
-      const normalized = normalizeRoles(updateData.roles || updateData.role);
-      
-      if (!isSuperAdmin) {
-        // If not super admin, check if they are trying to assign high-privilege roles
-        if (normalized.some(r => ['ADMIN', 'SUPER ADMIN'].includes(r))) {
-          // If they are an admin, we might want to allow it ONLY if they aren't CHANGING it to admin.
-          // For simplicity, we'll allow Admins to manage non-admins. 
-          // If they try to set roles to admin/super admin, we block them unless they are super admin.
-          const error = new Error('Insufficient permissions to assign administrative roles');
-          error.statusCode = 403;
-          throw error;
-        }
+
+    if (updateData.roleAssignments !== undefined) {
+      const normalizedAssignments = normalizeRoleAssignments(updateData.roleAssignments);
+
+      if (!isSuperAdmin && normalizedAssignments.some(a => ["DIVISION_ADMIN", "SUPER_ADMIN"].includes(a.role))) {
+        const error = new Error("Insufficient permissions to assign administrative roles");
+        error.statusCode = 403;
+        throw error;
       }
+
+      updateData.roleAssignments = normalizedAssignments;
+      delete updateData.roles;
+      delete updateData.role;
+    } else if (updateData.roles || updateData.role) {
+      const normalized = normalizeRoles(updateData.roles || updateData.role);
+
+      if (!isSuperAdmin && normalized.some(r => ["DIVISION_ADMIN", "SUPER_ADMIN"].includes(r))) {
+        const error = new Error("Insufficient permissions to assign administrative roles");
+        error.statusCode = 403;
+        throw error;
+      }
+
       updateData.roles = normalized;
       delete updateData.role;
     }

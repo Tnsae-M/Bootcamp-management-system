@@ -4,17 +4,17 @@ import {
   Search,
   Shield,
   KeyRound,
-  Edit2,
   Loader2,
-  CheckCircle2,
-  Lock,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { usersService } from '@/services/users.service';
-import { User } from '@/types';
+import { divisionsService } from '@/services/divisions.service';
+import { bootcampsService } from '@/services/bootcamps.service';
+import { User, Division, Bootcamp, UserRoleAssignment, ScopeType } from '@/types';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusBadge } from '@/components/common/StatusBadge';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/ui/form-field';
@@ -30,16 +30,26 @@ const AVAILABLE_ROLES = [
   'GUEST',
 ];
 
+const getRequiredScopeType = (role: string): ScopeType => {
+  if (role === 'DIVISION_ADMIN') return 'DIVISION';
+  if (role === 'INSTRUCTOR' || role === 'STUDENT') return 'BOOTCAMP';
+  return 'GLOBAL';
+};
+
 export default function AdminUsers() {
   const [users, setUsers] = useState<User[]>([]);
+  const [divisions, setDivisions] = useState<Division[]>([]);
+  const [bootcamps, setBootcamps] = useState<Bootcamp[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
 
-  // Roles Modal
+  // Scoped Roles Modal (ADR-0005 / ADR-0017)
   const [roleModalOpen, setRoleModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [userRoles, setUserRoles] = useState<string[]>([]);
+  const [roleAssignments, setRoleAssignments] = useState<UserRoleAssignment[]>([]);
+  const [draftRole, setDraftRole] = useState<string>('INSTRUCTOR');
+  const [draftScopeId, setDraftScopeId] = useState<string>('');
   const [updatingRoles, setUpdatingRoles] = useState(false);
 
   // Admin Reset Password Modal
@@ -54,8 +64,14 @@ export default function AdminUsers() {
   const loadUsers = async () => {
     setLoading(true);
     try {
-      const data = await usersService.getUsers();
-      setUsers(data);
+      const [userList, divList, bcList] = await Promise.all([
+        usersService.getUsers(),
+        divisionsService.getDivisions().catch(() => []),
+        bootcampsService.getBootcamps().catch(() => []),
+      ]);
+      setUsers(userList);
+      setDivisions(divList);
+      setBootcamps(bcList);
     } catch {
       toast.error('Failed to load user accounts');
     } finally {
@@ -63,30 +79,100 @@ export default function AdminUsers() {
     }
   };
 
+  const resolveScopeLabel = (scopeType: string, scopeId?: string | null) => {
+    if (scopeType === 'GLOBAL' || !scopeId) return 'Global';
+    if (scopeType === 'DIVISION') {
+      return divisions.find((d) => d.id === scopeId)?.name || scopeId;
+    }
+    if (scopeType === 'BOOTCAMP') {
+      const bc = bootcamps.find((b) => b.id === scopeId);
+      return bc?.title || bc?.name || scopeId;
+    }
+    return scopeId;
+  };
+
+  const syncDraftScopeDefault = (role: string) => {
+    const reqScope = getRequiredScopeType(role);
+    if (reqScope === 'DIVISION') {
+      setDraftScopeId(divisions[0]?.id || '');
+    } else if (reqScope === 'BOOTCAMP') {
+      setDraftScopeId(bootcamps[0]?.id || '');
+    } else {
+      setDraftScopeId('');
+    }
+  };
+
   const openRolesModal = (u: User) => {
     setSelectedUser(u);
-    setUserRoles(u.roles?.map((r) => r.toUpperCase()) || ['GUEST']);
+    if (u.roleAssignments && u.roleAssignments.length > 0) {
+      setRoleAssignments(
+        u.roleAssignments.map((a) => ({
+          role: String(a.role).toUpperCase(),
+          scopeType: (String(a.scopeType || 'GLOBAL').toUpperCase() as ScopeType),
+          scopeId: a.scopeId || null,
+        }))
+      );
+    } else {
+      const fallbackRoles = u.roles?.map((r) => r.toUpperCase()) || ['GUEST'];
+      setRoleAssignments(
+        fallbackRoles.map((r) => ({
+          role: r,
+          scopeType: getRequiredScopeType(r),
+          scopeId: null,
+        }))
+      );
+    }
+    setDraftRole('INSTRUCTOR');
+    setDraftScopeId(bootcamps[0]?.id || '');
     setRoleModalOpen(true);
   };
 
-  const handleRoleToggle = (role: string) => {
-    setUserRoles((prev) =>
-      prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]
+  const handleAddAssignment = () => {
+    const scopeType = getRequiredScopeType(draftRole);
+    const scopeId = scopeType === 'GLOBAL' ? null : draftScopeId || null;
+
+    if ((scopeType === 'DIVISION' || scopeType === 'BOOTCAMP') && !scopeId) {
+      toast.error(`Please select a target ${scopeType.toLowerCase()} for ${draftRole.replace(/_/g, ' ')}`);
+      return;
+    }
+
+    const exists = roleAssignments.some(
+      (a) => a.role === draftRole && a.scopeType === scopeType && (a.scopeId || null) === scopeId
     );
+    if (exists) {
+      toast.error('This role and scope assignment is already listed');
+      return;
+    }
+
+    setRoleAssignments((prev) => [...prev, { role: draftRole, scopeType, scopeId }]);
+  };
+
+  const handleRemoveAssignment = (index: number) => {
+    setRoleAssignments((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleRolesSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) return;
 
-    if (userRoles.length === 0) {
+    if (roleAssignments.length === 0) {
       toast.error('A user must have at least one assigned role');
+      return;
+    }
+
+    const invalidScoped = roleAssignments.find(
+      (a) => (a.scopeType === 'DIVISION' || a.scopeType === 'BOOTCAMP') && !a.scopeId
+    );
+    if (invalidScoped) {
+      toast.error(
+        `${String(invalidScoped.role).replace(/_/g, ' ')} requires a valid ${String(invalidScoped.scopeType).toLowerCase()} target`
+      );
       return;
     }
 
     setUpdatingRoles(true);
     try {
-      await usersService.updateRoles(selectedUser.id, userRoles);
+      await usersService.updateRoles(selectedUser.id, { roleAssignments });
       toast.success(`Roles updated for ${selectedUser.fullName}`);
       setRoleModalOpen(false);
       loadUsers();
@@ -219,13 +305,29 @@ export default function AdminUsers() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
-                      {Array.from(new Set(u.roles || [])).map((r, roleIdx) => (
-                        <StatusBadge
-                          key={`${u.id || u._id || userIdx}-${r}-${roleIdx}`}
-                          status={r}
-                          className="text-[10px]"
-                        />
-                      ))}
+                      {u.roleAssignments && u.roleAssignments.length > 0 ? (
+                        u.roleAssignments.map((a, roleIdx) => (
+                          <span
+                            key={`${u.id || u._id || userIdx}-${a.role}-${a.scopeType}-${a.scopeId || 'global'}-${roleIdx}`}
+                            className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--muted)]/40 px-1.5 py-0.5 text-[10px]"
+                          >
+                            <StatusBadge status={a.role} className="text-[10px]" />
+                            {a.scopeType !== 'GLOBAL' && (
+                              <span className="text-[var(--muted-foreground)] font-medium">
+                                • {resolveScopeLabel(a.scopeType, a.scopeId)}
+                              </span>
+                            )}
+                          </span>
+                        ))
+                      ) : (
+                        Array.from(new Set(u.roles || [])).map((r, roleIdx) => (
+                          <StatusBadge
+                            key={`${u.id || u._id || userIdx}-${r}-${roleIdx}`}
+                            status={r}
+                            className="text-[10px]"
+                          />
+                        ))
+                      )}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-right space-x-1">
@@ -259,38 +361,121 @@ export default function AdminUsers() {
       <Modal
         isOpen={roleModalOpen}
         onClose={() => setRoleModalOpen(false)}
-        title={`Assign Roles: ${selectedUser?.fullName}`}
-        subtitle="Configure system-level permissions and access scopes"
+        title={`Assign Scoped Roles: ${selectedUser?.fullName}`}
+        subtitle="Configure ADR-0005 context-scoped role assignments"
         size="md"
       >
         <form onSubmit={handleRolesSubmit} className="space-y-4">
+          {/* Active Assignments */}
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
-              Select Granted Roles:
+              Current Role Assignments ({roleAssignments.length}):
             </p>
-            <div className="space-y-2">
-              {AVAILABLE_ROLES.map((role) => {
-                const checked = userRoles.includes(role);
-                return (
-                  <label
-                    key={role}
-                    className={`flex items-center justify-between rounded-lg border p-3 cursor-pointer text-xs transition-colors ${
-                      checked
-                        ? 'border-[var(--primary)] bg-[var(--primary)]/5 font-semibold text-[var(--foreground)]'
-                        : 'border-[var(--border)] text-[var(--muted-foreground)]'
-                    }`}
+            {roleAssignments.length === 0 ? (
+              <p className="text-xs text-[var(--muted-foreground)] italic">
+                No role assignments configured yet. Add one below.
+              </p>
+            ) : (
+              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                {roleAssignments.map((assignment, idx) => (
+                  <div
+                    key={`${assignment.role}-${assignment.scopeType}-${assignment.scopeId || 'global'}-${idx}`}
+                    className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--muted)]/30 px-3 py-2 text-xs"
                   >
-                    <span>{role.replace(/_/g, ' ')}</span>
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => handleRoleToggle(role)}
-                      className="rounded border-[var(--border)]"
-                    />
-                  </label>
-                );
-              })}
+                    <div className="flex items-center gap-2 min-w-0">
+                      <StatusBadge status={assignment.role} className="text-[10px] shrink-0" />
+                      <span className="text-[var(--muted-foreground)] truncate">
+                        {assignment.scopeType}:{' '}
+                        <strong className="text-[var(--foreground)]">
+                          {resolveScopeLabel(assignment.scopeType, assignment.scopeId)}
+                        </strong>
+                      </span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0 text-red-500 hover:text-red-600"
+                      onClick={() => handleRemoveAssignment(idx)}
+                      aria-label="Remove role assignment"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Add Assignment Builder */}
+          <div className="rounded-lg border border-[var(--border)] p-3 space-y-3 bg-[var(--card)]">
+            <p className="text-xs font-semibold text-[var(--foreground)]">Add Scoped Role</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <FormField label="Role">
+                <select
+                  value={draftRole}
+                  onChange={(e) => {
+                    const nextRole = e.target.value;
+                    setDraftRole(nextRole);
+                    syncDraftScopeDefault(nextRole);
+                  }}
+                  className="w-full rounded-md border border-[var(--input)] bg-[var(--background)] px-2.5 py-2 text-xs text-[var(--foreground)]"
+                >
+                  {AVAILABLE_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {r.replace(/_/g, ' ')}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+
+              {getRequiredScopeType(draftRole) === 'DIVISION' ? (
+                <FormField label="Target Division">
+                  <select
+                    value={draftScopeId}
+                    onChange={(e) => setDraftScopeId(e.target.value)}
+                    className="w-full rounded-md border border-[var(--input)] bg-[var(--background)] px-2.5 py-2 text-xs text-[var(--foreground)]"
+                  >
+                    <option value="">Select division...</option>
+                    {divisions.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+              ) : getRequiredScopeType(draftRole) === 'BOOTCAMP' ? (
+                <FormField label="Target Bootcamp">
+                  <select
+                    value={draftScopeId}
+                    onChange={(e) => setDraftScopeId(e.target.value)}
+                    className="w-full rounded-md border border-[var(--input)] bg-[var(--background)] px-2.5 py-2 text-xs text-[var(--foreground)]"
+                  >
+                    <option value="">Select bootcamp...</option>
+                    {bootcamps.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.title || b.name}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+              ) : (
+                <FormField label="Scope">
+                  <Input value="GLOBAL (System-wide)" disabled className="text-xs h-8" />
+                </FormField>
+              )}
             </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full text-xs"
+              onClick={handleAddAssignment}
+            >
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              Add Role Assignment
+            </Button>
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
