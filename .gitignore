@@ -9,6 +9,7 @@ build/
 .env*
 *.env
 *.env*
+!.env.example
 .env for BMS.txt
 
 # AI agent configs and session state
