@@ -49,6 +49,32 @@ export const getBootcampById = async (req, res, next) => {
   }
 };
 
+export const updateBootcamp = async (req, res, next) => {
+  try {
+    const updated = await bootcampService.updateBootcamp(req.params.id, req.body);
+    return res.status(200).json({
+      success: true,
+      message: "Bootcamp updated successfully",
+      data: updated,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const deleteBootcamp = async (req, res, next) => {
+  try {
+    const result = await bootcampService.deleteBootcamp(req.params.id);
+    return res.status(200).json({
+      success: true,
+      message: result.deleted ? "Bootcamp deleted successfully" : "Bootcamp archived successfully",
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const updateStatus = async (req, res, next) => {
   try {
     const { status } = req.body;

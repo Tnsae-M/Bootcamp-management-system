@@ -3,12 +3,12 @@ import {
   BookOpen,
   Plus,
   Calendar,
-  Layers,
   Award,
-  Settings2,
   Loader2,
   RefreshCw,
-  CheckCircle2,
+  Eye,
+  Edit2,
+  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { bootcampsService } from '@/services/bootcamps.service';
@@ -51,6 +51,27 @@ export default function AdminBootcamps() {
   const [targetBootcamp, setTargetBootcamp] = useState<Bootcamp | null>(null);
   const [newStatus, setNewStatus] = useState<string>('OPEN');
   const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  // Edit Modal
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editingBootcamp, setEditingBootcamp] = useState<Bootcamp | null>(null);
+  const [editForm, setEditForm] = useState({
+    title: '',
+    description: '',
+    startDate: '',
+    endDate: '',
+    maxApplicants: 100,
+    attendanceWeight: 30,
+    individualTaskWeight: 40,
+    groupMilestoneWeight: 20,
+    peerReviewWeight: 10,
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  // Detail Modal
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
+  const [detailBootcamp, setDetailBootcamp] = useState<any>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
 
   useEffect(() => {
     loadBootcamps();
@@ -156,6 +177,109 @@ export default function AdminBootcamps() {
     }
   };
 
+  const toDateInput = (iso?: string) => {
+    if (!iso) return '';
+    return new Date(iso).toISOString().split('T')[0];
+  };
+
+  const openEditModal = (bc: Bootcamp) => {
+    setEditingBootcamp(bc);
+    setEditForm({
+      title: bc.title || bc.name || '',
+      description: bc.description || '',
+      startDate: toDateInput(bc.startDate),
+      endDate: toDateInput(bc.endDate),
+      maxApplicants: bc.maxApplicants || 100,
+      attendanceWeight: bc.attendanceWeight ?? 30,
+      individualTaskWeight: bc.individualTaskWeight ?? 40,
+      groupMilestoneWeight: bc.groupMilestoneWeight ?? 20,
+      peerReviewWeight: bc.peerReviewWeight ?? 10,
+    });
+    setEditModalOpen(true);
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBootcamp) return;
+    if (!editForm.title.trim()) {
+      toast.error('Bootcamp title is required');
+      return;
+    }
+
+    const canEditWeights = !['ACTIVE', 'COMPLETED', 'ARCHIVED'].includes(
+      String(editingBootcamp.status).toUpperCase()
+    );
+
+    if (canEditWeights) {
+      const totalWeight =
+        Number(editForm.attendanceWeight) +
+        Number(editForm.individualTaskWeight) +
+        Number(editForm.groupMilestoneWeight) +
+        Number(editForm.peerReviewWeight);
+
+      if (totalWeight !== 100) {
+        toast.error(`Weights must sum to 100% (currently ${totalWeight}%)`);
+        return;
+      }
+    }
+
+    setSavingEdit(true);
+    try {
+      await bootcampsService.updateBootcamp(editingBootcamp.id, {
+        title: editForm.title.trim(),
+        description: editForm.description.trim() || null,
+        startDate: editForm.startDate || undefined,
+        endDate: editForm.endDate || undefined,
+        maxApplicants: Number(editForm.maxApplicants) || null,
+      });
+
+      if (canEditWeights) {
+        await bootcampsService.updateWeights(editingBootcamp.id, {
+          attendance: Number(editForm.attendanceWeight),
+          individualTask: Number(editForm.individualTaskWeight),
+          groupMilestone: Number(editForm.groupMilestoneWeight),
+          peerReview: Number(editForm.peerReviewWeight),
+        });
+      }
+
+      toast.success(`Bootcamp "${editForm.title.trim()}" updated`);
+      setEditModalOpen(false);
+      loadBootcamps();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to update bootcamp');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const openDetailModal = async (bc: Bootcamp) => {
+    setDetailBootcamp(bc);
+    setDetailModalOpen(true);
+    setLoadingDetail(true);
+    try {
+      const full = await bootcampsService.getBootcampById(bc.id);
+      setDetailBootcamp(full);
+    } catch {
+      toast.error('Failed to load bootcamp details');
+    } finally {
+      setLoadingDetail(false);
+    }
+  };
+
+  const handleDeleteBootcamp = async (bc: Bootcamp) => {
+    const label = bc.title || bc.name || 'this bootcamp';
+    if (!confirm(`Archive or delete "${label}"? Drafts with no activity will be removed; active cohorts will be archived.`)) {
+      return;
+    }
+    try {
+      const res: any = await bootcampsService.deleteBootcamp(bc.id);
+      toast.success(res?.deleted ? `Bootcamp "${label}" deleted` : `Bootcamp "${label}" archived`);
+      loadBootcamps();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to delete/archive bootcamp');
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -228,7 +352,25 @@ export default function AdminBootcamps() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 self-start sm:self-center">
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 text-xs px-2"
+                    onClick={() => openDetailModal(bc)}
+                  >
+                    <Eye className="mr-1 h-3.5 w-3.5" />
+                    Details
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 text-xs px-2"
+                    onClick={() => openEditModal(bc)}
+                  >
+                    <Edit2 className="mr-1 h-3.5 w-3.5" />
+                    Edit
+                  </Button>
                   <Button
                     variant="outline"
                     size="sm"
@@ -237,6 +379,15 @@ export default function AdminBootcamps() {
                   >
                     <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
                     Lifecycle: {bc.status}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 text-xs px-2 text-red-500 hover:text-red-600 hover:bg-red-500/10"
+                    onClick={() => handleDeleteBootcamp(bc)}
+                    aria-label={`Archive or delete ${bc.title || bc.name}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
               </CardContent>
@@ -415,6 +566,182 @@ export default function AdminBootcamps() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Edit Bootcamp Modal */}
+      <Modal
+        isOpen={editModalOpen}
+        onClose={() => !savingEdit && setEditModalOpen(false)}
+        title={`Edit Bootcamp: ${editingBootcamp?.title || editingBootcamp?.name}`}
+        subtitle="Update cohort details, dates, capacity, and pre-active scoring weights"
+        size="lg"
+      >
+        <form onSubmit={handleEditSubmit} className="space-y-4">
+          <FormField label="Bootcamp Title" required>
+            <Input
+              value={editForm.title}
+              onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+              disabled={savingEdit}
+            />
+          </FormField>
+
+          <FormField label="Description">
+            <Textarea
+              rows={2}
+              value={editForm.description}
+              onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+              disabled={savingEdit}
+            />
+          </FormField>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <FormField label="Start Date">
+              <Input
+                type="date"
+                value={editForm.startDate}
+                onChange={(e) => setEditForm({ ...editForm, startDate: e.target.value })}
+                disabled={savingEdit}
+              />
+            </FormField>
+            <FormField label="End Date">
+              <Input
+                type="date"
+                value={editForm.endDate}
+                onChange={(e) => setEditForm({ ...editForm, endDate: e.target.value })}
+                disabled={savingEdit}
+              />
+            </FormField>
+            <FormField label="Target Capacity">
+              <Input
+                type="number"
+                min={1}
+                max={1000}
+                value={editForm.maxApplicants}
+                onChange={(e) => setEditForm({ ...editForm, maxApplicants: Number(e.target.value) })}
+                disabled={savingEdit}
+              />
+            </FormField>
+          </div>
+
+          {!['ACTIVE', 'COMPLETED', 'ARCHIVED'].includes(
+            String(editingBootcamp?.status || '').toUpperCase()
+          ) && (
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-2">
+                Induction Signal Allocation (Must sum to 100%)
+              </h4>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <FormField label="Attendance (%)">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={editForm.attendanceWeight}
+                    onChange={(e) => setEditForm({ ...editForm, attendanceWeight: Number(e.target.value) })}
+                    disabled={savingEdit}
+                  />
+                </FormField>
+                <FormField label="Tasks (%)">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={editForm.individualTaskWeight}
+                    onChange={(e) => setEditForm({ ...editForm, individualTaskWeight: Number(e.target.value) })}
+                    disabled={savingEdit}
+                  />
+                </FormField>
+                <FormField label="Milestones (%)">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={editForm.groupMilestoneWeight}
+                    onChange={(e) => setEditForm({ ...editForm, groupMilestoneWeight: Number(e.target.value) })}
+                    disabled={savingEdit}
+                  />
+                </FormField>
+                <FormField label="Peer Review (%)">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={editForm.peerReviewWeight}
+                    onChange={(e) => setEditForm({ ...editForm, peerReviewWeight: Number(e.target.value) })}
+                    disabled={savingEdit}
+                  />
+                </FormField>
+              </div>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setEditModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={savingEdit}>
+              {savingEdit ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : 'Save Changes'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Bootcamp Details Modal */}
+      <Modal
+        isOpen={detailModalOpen}
+        onClose={() => setDetailModalOpen(false)}
+        title={detailBootcamp?.title || detailBootcamp?.name || 'Bootcamp Details'}
+        subtitle={detailBootcamp?.division?.name || 'Cohort Overview'}
+        size="md"
+      >
+        <div className="space-y-4 text-xs">
+          <div className="flex items-center gap-2">
+            <StatusBadge status={detailBootcamp?.status || 'DRAFT'} />
+            {detailBootcamp?.maxApplicants && (
+              <span className="text-[var(--muted-foreground)]">
+                Capacity: {detailBootcamp.maxApplicants}
+              </span>
+            )}
+          </div>
+
+          <p className="text-[var(--muted-foreground)] leading-relaxed">
+            {detailBootcamp?.description || 'No description provided.'}
+          </p>
+
+          {loadingDetail ? (
+            <div className="space-y-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-2 rounded-lg border border-[var(--border)] p-3 bg-[var(--muted)]/30">
+              <div>
+                <p className="text-[var(--muted-foreground)]">Enrollments</p>
+                <p className="text-base font-bold text-[var(--foreground)]">
+                  {detailBootcamp?._count?.enrollments ?? 0}
+                </p>
+              </div>
+              <div>
+                <p className="text-[var(--muted-foreground)]">Sessions</p>
+                <p className="text-base font-bold text-[var(--foreground)]">
+                  {detailBootcamp?.sessions?.length ?? detailBootcamp?._count?.sessions ?? 0}
+                </p>
+              </div>
+              <div>
+                <p className="text-[var(--muted-foreground)]">Tasks</p>
+                <p className="text-base font-bold text-[var(--foreground)]">
+                  {detailBootcamp?.tasks?.length ?? detailBootcamp?._count?.tasks ?? 0}
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div className="flex justify-end pt-2">
+            <Button variant="outline" size="sm" onClick={() => setDetailModalOpen(false)}>
+              Close
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

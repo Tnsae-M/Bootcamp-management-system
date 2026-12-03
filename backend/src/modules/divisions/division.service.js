@@ -60,6 +60,9 @@ export const updateDivision = async (divisionId, payload) => {
 };
 
 export const deleteDivision = async (divisionId) => {
+  const existing = await prisma.division.findUnique({ where: { id: divisionId } });
+  if (!existing) throw buildError("Division not found.", 404);
+
   return await prisma.division.update({
     where: { id: divisionId },
     data: { isArchived: true },

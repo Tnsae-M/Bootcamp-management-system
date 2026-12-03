@@ -1,10 +1,12 @@
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, vi } from "vitest";
 import {
   validateBootcampDates,
   validateScoringWeights,
   transitionBootcampStatus,
   updateBootcampWeights,
   screenApplicant,
+  updateBootcamp,
+  deleteBootcamp,
   BOOTCAMP_STATUSES
 } from "../src/modules/bootcamps/bootcamp.service.js";
 
@@ -159,6 +161,74 @@ describe("bootcamps.service - Applicant Screening", () => {
         adminId: "admin-1",
       })
     ).toThrow(/Only APPLIED enrollments can be screened/i);
+  });
+});
+
+describe("bootcamps.service - Edit & Delete/Archive Actions", () => {
+  test("updateBootcamp validates fields and dates and persists updates", async () => {
+    const start = new Date("2026-06-01T00:00:00.000Z");
+    const end = new Date("2026-08-01T00:00:00.000Z");
+
+    const mockDb = {
+      bootcamp: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "bc-1",
+          title: "Old Title",
+          startDate: start,
+          endDate: end,
+          status: "DRAFT",
+        }),
+        update: vi.fn().mockImplementation(async ({ data }) => ({
+          id: "bc-1",
+          ...data,
+        })),
+      },
+    };
+
+    const updated = await updateBootcamp(
+      "bc-1",
+      { title: "Updated Title", maxApplicants: 60 },
+      { prisma: mockDb }
+    );
+    expect(updated.title).toBe("Updated Title");
+    expect(updated.maxApplicants).toBe(60);
+
+    await expect(
+      updateBootcamp("bc-1", { title: "   " }, { prisma: mockDb })
+    ).rejects.toThrow("Bootcamp title cannot be empty.");
+  });
+
+  test("deleteBootcamp deletes unused DRAFT bootcamps and archives active ones", async () => {
+    const mockDb = {
+      bootcamp: {
+        findUnique: vi
+          .fn()
+          .mockResolvedValueOnce({
+            id: "bc-draft",
+            status: "DRAFT",
+            _count: { enrollments: 0, sessions: 0, tasks: 0 },
+          })
+          .mockResolvedValueOnce({
+            id: "bc-active",
+            status: "ACTIVE",
+            _count: { enrollments: 12, sessions: 3, tasks: 2 },
+          }),
+        delete: vi.fn().mockResolvedValue({ id: "bc-draft" }),
+        update: vi.fn().mockResolvedValue({ id: "bc-active", status: "ARCHIVED" }),
+      },
+    };
+
+    const draftRes = await deleteBootcamp("bc-draft", { prisma: mockDb });
+    expect(draftRes.deleted).toBe(true);
+    expect(mockDb.bootcamp.delete).toHaveBeenCalledWith({ where: { id: "bc-draft" } });
+
+    const activeRes = await deleteBootcamp("bc-active", { prisma: mockDb });
+    expect(activeRes.archived).toBe(true);
+    expect(mockDb.bootcamp.update).toHaveBeenCalledWith({
+      where: { id: "bc-active" },
+      data: { status: "ARCHIVED" },
+      include: { division: true },
+    });
   });
 });
 

@@ -17,5 +17,15 @@ export const divisionsService = {
     const res: any = await apiClient.post('/divisions', data);
     return res.data ?? res;
   },
+
+  updateDivision: async (id: string, data: { name?: string; description?: string }): Promise<Division> => {
+    const res: any = await apiClient.put(`/divisions/${id}`, data);
+    return res.data ?? res;
+  },
+
+  deleteDivision: async (id: string): Promise<any> => {
+    const res: any = await apiClient.delete(`/divisions/${id}`);
+    return res.data ?? res;
+  },
 };
 

@@ -3,6 +3,8 @@ import {
   createBootcamp,
   getBootcamps,
   getBootcampById,
+  updateBootcamp,
+  deleteBootcamp,
   updateStatus,
   updateWeights,
   screenApplicant,
@@ -27,6 +29,42 @@ router.post(
     resolveScopeId: (req) => req.body.divisionId,
   }),
   createBootcamp
+);
+
+// Update bootcamp details: Requires DIVISION_ADMIN for bootcamp's division
+router.put(
+  "/:id",
+  authGuard,
+  scopeGuard({
+    requiredRole: "DIVISION_ADMIN",
+    scopeType: "DIVISION",
+    resolveScopeId: async (req) => {
+      const bc = await prisma.bootcamp.findUnique({
+        where: { id: req.params.id },
+        select: { divisionId: true },
+      });
+      return bc?.divisionId;
+    },
+  }),
+  updateBootcamp
+);
+
+// Delete or archive bootcamp: Requires DIVISION_ADMIN for bootcamp's division
+router.delete(
+  "/:id",
+  authGuard,
+  scopeGuard({
+    requiredRole: "DIVISION_ADMIN",
+    scopeType: "DIVISION",
+    resolveScopeId: async (req) => {
+      const bc = await prisma.bootcamp.findUnique({
+        where: { id: req.params.id },
+        select: { divisionId: true },
+      });
+      return bc?.divisionId;
+    },
+  }),
+  deleteBootcamp
 );
 
 // Status transition: Requires DIVISION_ADMIN for bootcamp's division

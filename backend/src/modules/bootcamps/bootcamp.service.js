@@ -215,6 +215,71 @@ export const getBootcampById = async (id) => {
   return bootcamp;
 };
 
+export const updateBootcamp = async (id, payload = {}, deps = {}) => {
+  const db = deps.prisma || prisma;
+  const bootcamp = await db.bootcamp.findUnique({ where: { id } });
+  if (!bootcamp) throw buildError("Bootcamp not found.", 404);
+
+  const data = {};
+  if (payload.title !== undefined || payload.name !== undefined) {
+    const title = String(payload.title ?? payload.name ?? "").trim();
+    if (!title) throw buildError("Bootcamp title cannot be empty.", 400);
+    data.title = title;
+  }
+  if (payload.description !== undefined) {
+    data.description = payload.description ? String(payload.description).trim() : null;
+  }
+  if (payload.maxApplicants !== undefined) {
+    const cap = payload.maxApplicants === null ? null : Number(payload.maxApplicants);
+    if (cap !== null && (!Number.isFinite(cap) || cap <= 0)) {
+      throw buildError("maxApplicants must be a positive number.", 400);
+    }
+    data.maxApplicants = cap;
+  }
+
+  const nextStart = payload.startDate !== undefined ? payload.startDate : bootcamp.startDate;
+  const nextEnd = payload.endDate !== undefined ? payload.endDate : bootcamp.endDate;
+  if (payload.startDate !== undefined || payload.endDate !== undefined) {
+    validateBootcampDates(nextStart, nextEnd);
+    data.startDate = new Date(nextStart);
+    data.endDate = new Date(nextEnd);
+  }
+
+  return await db.bootcamp.update({
+    where: { id },
+    data,
+    include: { division: true },
+  });
+};
+
+export const deleteBootcamp = async (id, deps = {}) => {
+  const db = deps.prisma || prisma;
+  const bootcamp = await db.bootcamp.findUnique({
+    where: { id },
+    include: {
+      _count: { select: { enrollments: true, sessions: true, tasks: true } },
+    },
+  });
+  if (!bootcamp) throw buildError("Bootcamp not found.", 404);
+
+  const hasActivity =
+    (bootcamp._count?.enrollments || 0) > 0 ||
+    (bootcamp._count?.sessions || 0) > 0 ||
+    (bootcamp._count?.tasks || 0) > 0;
+
+  if (bootcamp.status === BOOTCAMP_STATUSES.DRAFT && !hasActivity) {
+    await db.bootcamp.delete({ where: { id } });
+    return { deleted: true, archived: false, id };
+  }
+
+  const archived = await db.bootcamp.update({
+    where: { id },
+    data: { status: BOOTCAMP_STATUSES.ARCHIVED },
+    include: { division: true },
+  });
+  return { deleted: false, archived: true, bootcamp: archived };
+};
+
 export const updateBootcampStatus = async (id, status) => {
   const bootcamp = await prisma.bootcamp.findUnique({ where: { id } });
   if (!bootcamp) throw buildError("Bootcamp not found.", 404);
