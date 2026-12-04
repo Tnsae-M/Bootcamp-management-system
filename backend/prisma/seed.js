@@ -1,220 +1,251 @@
 import "dotenv/config";
-import prisma from "../src/config/prisma.js";
+import crypto from "node:crypto";
 import bcrypt from "bcrypt";
+import prisma from "../src/config/prisma.js";
 
-/**
- * Ensures a UserRoleAssignment exists without duplicating records
- */
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+const ONE_MINUTE = 60 * 1000;
+const ONE_HOUR = 60 * ONE_MINUTE;
+const ONE_DAY = 24 * ONE_HOUR;
+const now = new Date();
+
+function deterministicUuid(key) {
+  const buf = crypto.createHash("sha256").update(`csec-bms:${key}`).digest();
+  buf[6] = (buf[6] & 0x0f) | 0x40; // UUID v4 shape
+  buf[8] = (buf[8] & 0x3f) | 0x80; // RFC 4122 variant
+  const hex = buf.subarray(0, 16).toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+function offsetDate(ms) {
+  return new Date(now.getTime() + ms);
+}
+
+function dayAt(daysOffset, hour, minute = 0) {
+  const d = new Date(now.getTime() + daysOffset * ONE_DAY);
+  d.setHours(hour, minute, 0, 0);
+  return d;
+}
+
 async function ensureRoleAssignment(userId, role, scopeType, scopeId = null) {
+  const normalizedScopeId = scopeId ?? null;
   const existing = await prisma.userRoleAssignment.findFirst({
     where: {
       userId,
       role,
       scopeType,
-      scopeId: scopeId || null,
+      scopeId: normalizedScopeId,
     },
   });
 
-  if (!existing) {
-    return prisma.userRoleAssignment.create({
-      data: {
-        userId,
-        role,
-        scopeType,
-        scopeId: scopeId || null,
-      },
-    });
-  }
-  return existing;
+  if (existing) return existing;
+
+  return prisma.userRoleAssignment.create({
+    data: {
+      id: deterministicUuid(`role:${userId}:${role}:${scopeType}:${normalizedScopeId ?? "global"}`),
+      userId,
+      role,
+      scopeType,
+      scopeId: normalizedScopeId,
+    },
+  });
 }
 
-async function main() {
-  console.log("🌱 ========================================================");
-  console.log("🌱 Starting CSEC-ASTU BMS Comprehensive Database Seeding...");
-  console.log("🌱 ========================================================\n");
+async function resetDatabase() {
+  console.log("🧹 --reset flag detected: clearing existing database records...");
+  await prisma.auditLog.deleteMany();
+  await prisma.notificationPreference.deleteMany();
+  await prisma.notification.deleteMany();
+  await prisma.resource.deleteMany();
+  await prisma.inductionDecision.deleteMany();
+  await prisma.sessionFeedback.deleteMany();
+  await prisma.peerReview.deleteMany();
+  await prisma.submission.deleteMany();
+  await prisma.groupMember.deleteMany();
+  await prisma.group.deleteMany();
+  await prisma.task.deleteMany();
+  await prisma.attendanceRecord.deleteMany();
+  await prisma.attendanceCode.deleteMany();
+  await prisma.session.deleteMany();
+  await prisma.enrollment.deleteMany();
+  await prisma.bootcamp.deleteMany();
+  await prisma.division.deleteMany();
+  await prisma.userRoleAssignment.deleteMany();
+  await prisma.user.deleteMany();
+  console.log("✅ Database cleared.\n");
+}
 
-  const adminPasswordHash = await bcrypt.hash("Admin123!", 10);
-  const userPasswordHash = await bcrypt.hash("Password123!", 10);
+// ─── Seed Sections ────────────────────────────────────────────────────────────
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // 1. DIVISIONS (4 Specialization Pillars)
-  // ───────────────────────────────────────────────────────────────────────────
-  const divisionData = [
+async function seedDivisions() {
+  const divisionDefs = [
     {
+      key: "cybersecurity",
       name: "Cybersecurity Division",
       slug: "cybersecurity",
-      description: "Offensive and defensive cybersecurity, CTF training, binary exploitation, and network security.",
+      description:
+        "Offensive and defensive cybersecurity, CTF training, binary exploitation, and network security.",
     },
     {
+      key: "development",
       name: "Development Division",
       slug: "development",
-      description: "Full-stack software engineering, modern web applications, distributed systems, and open source.",
+      description:
+        "Full-stack software engineering, modern web applications, distributed systems, and open source.",
     },
     {
+      key: "competitive-programming",
       name: "Competitive Programming Division",
       slug: "competitive-programming",
-      description: "Data structures, algorithms, problem solving, and ICPC competition preparation.",
+      description:
+        "Data structures, algorithms, problem solving, and ICPC competition preparation.",
     },
     {
+      key: "applied-ai",
       name: "Applied AI Division",
       slug: "applied-ai",
-      description: "Applied machine learning, neural networks, natural language processing, and computer vision systems.",
+      description:
+        "Applied machine learning, neural networks, natural language processing, and computer vision systems.",
     },
   ];
 
   const divisions = {};
-  for (const div of divisionData) {
-    const d = await prisma.division.upsert({
-      where: { slug: div.slug },
-      update: { name: div.name, description: div.description },
-      create: div,
+  for (const def of divisionDefs) {
+    const id = deterministicUuid(`division:${def.key}`);
+    divisions[def.key] = await prisma.division.upsert({
+      where: { slug: def.slug },
+      update: { name: def.name, description: def.description, isArchived: false },
+      create: {
+        id,
+        name: def.name,
+        slug: def.slug,
+        description: def.description,
+        isArchived: false,
+      },
     });
-    divisions[div.slug] = d;
   }
-  console.log(`✅ Seeded ${Object.keys(divisions).length} Academic Divisions`);
+  console.log(`✅ Seeded ${Object.keys(divisions).length} Divisions`);
+  return divisions;
+}
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // 2. USERS & ROLES
-  // ───────────────────────────────────────────────────────────────────────────
+async function seedUsers(divisions) {
+  const adminPasswordHash = await bcrypt.hash("Admin123!", 10);
+  const userPasswordHash = await bcrypt.hash("Password123!", 10);
 
-  // 2.1 Super Admin (GLOBAL Scope)
-  const superAdmin = await prisma.user.upsert({
-    where: { email: "tinsae.melkamu.tk@gmail.com" },
-    update: {
-      fullName: "Tinsae Melkamu (Head Admin)",
-      department: "Computer Science and Engineering",
-      universityId: "CSEC/001",
-      isEmailVerified: true,
-    },
-    create: {
-      fullName: "Tinsae Melkamu (Head Admin)",
+  const userDefs = [
+    // Super Admin
+    {
+      key: "super-admin",
       email: "tinsae.melkamu.tk@gmail.com",
-      passwordHash: adminPasswordHash,
+      fullName: "Tinsae Melkamu (Head Admin)",
       universityId: "CSEC/001",
       department: "Computer Science and Engineering",
       telegramUsername: "tinsae_admin",
-      isEmailVerified: true,
+      telegramChatId: "100000001",
+      passwordHash: adminPasswordHash,
+      roles: [{ role: "SUPER_ADMIN", scopeType: "GLOBAL", scopeId: null }],
+      prefs: { inApp: true, telegram: true, emailDigest: "daily" },
     },
-  });
-  await ensureRoleAssignment(superAdmin.id, "SUPER_ADMIN", "GLOBAL", null);
-  console.log(`✅ Super Admin: ${superAdmin.email} [SUPER_ADMIN (GLOBAL)]`);
-
-  // 2.2 Division Admins (DIVISION Scope)
-  const divisionAdminsData = [
+    // Division Admins
     {
+      key: "dev-admin",
       email: "dev.admin@csec.astu.edu.et",
       fullName: "Kenenisa Bekele (Dev Head)",
-      department: "Software Engineering",
       universityId: "CSEC/DIV/001",
-      divisionSlug: "development",
+      department: "Software Engineering",
       telegramUsername: "kenenisa_dev",
+      telegramChatId: "100000002",
+      passwordHash: adminPasswordHash,
+      roles: [{ role: "DIVISION_ADMIN", scopeType: "DIVISION", scopeId: divisions["development"].id }],
+      prefs: { inApp: true, telegram: true, emailDigest: "daily" },
     },
     {
+      key: "cyber-admin",
       email: "cyber.admin@csec.astu.edu.et",
       fullName: "Hirut Lemma (Cyber Head)",
-      department: "Cybersecurity & InfoSec",
       universityId: "CSEC/DIV/002",
-      divisionSlug: "cybersecurity",
+      department: "Cybersecurity & InfoSec",
       telegramUsername: "hirut_sec",
+      telegramChatId: "100000003",
+      passwordHash: adminPasswordHash,
+      roles: [{ role: "DIVISION_ADMIN", scopeType: "DIVISION", scopeId: divisions["cybersecurity"].id }],
+      prefs: { inApp: true, telegram: true, emailDigest: "instant" },
     },
     {
+      key: "cp-admin",
       email: "cp.admin@csec.astu.edu.et",
       fullName: "Natnael Tefera (CP Head)",
-      department: "Computer Science",
       universityId: "CSEC/DIV/003",
-      divisionSlug: "competitive-programming",
+      department: "Computer Science",
       telegramUsername: "nati_algo",
+      telegramChatId: "100000004",
+      passwordHash: adminPasswordHash,
+      roles: [{ role: "DIVISION_ADMIN", scopeType: "DIVISION", scopeId: divisions["competitive-programming"].id }],
+      prefs: { inApp: true, telegram: false, emailDigest: "weekly" },
     },
     {
+      key: "ai-admin",
       email: "ai.admin@csec.astu.edu.et",
       fullName: "Bethlehem Tilahun (AI Head)",
-      department: "Artificial Intelligence & Data Science",
       universityId: "CSEC/DIV/004",
-      divisionSlug: "applied-ai",
+      department: "Artificial Intelligence & Data Science",
       telegramUsername: "beth_ai",
+      telegramChatId: "100000005",
+      passwordHash: adminPasswordHash,
+      roles: [{ role: "DIVISION_ADMIN", scopeType: "DIVISION", scopeId: divisions["applied-ai"].id }],
+      prefs: { inApp: true, telegram: true, emailDigest: "daily" },
     },
-  ];
-
-  const divAdmins = {};
-  for (const admin of divisionAdminsData) {
-    const user = await prisma.user.upsert({
-      where: { email: admin.email },
-      update: {
-        fullName: admin.fullName,
-        department: admin.department,
-        universityId: admin.universityId,
-        isEmailVerified: true,
-      },
-      create: {
-        fullName: admin.fullName,
-        email: admin.email,
-        passwordHash: adminPasswordHash,
-        universityId: admin.universityId,
-        department: admin.department,
-        telegramUsername: admin.telegramUsername,
-        isEmailVerified: true,
-      },
-    });
-    const targetDiv = divisions[admin.divisionSlug];
-    await ensureRoleAssignment(user.id, "DIVISION_ADMIN", "DIVISION", targetDiv.id);
-    divAdmins[admin.divisionSlug] = user;
-    console.log(`✅ Division Admin: ${user.email} [DIVISION_ADMIN (${targetDiv.name})]`);
-  }
-
-  // 2.3 Instructors
-  const instructorsData = [
+    // Instructors (1 per division)
     {
-      idKey: "web-inst",
+      key: "web-inst",
       email: "instructor@csec.astu.edu.et",
       fullName: "Ermias Assefa (Lead Web Instructor)",
-      department: "Software Engineering",
       universityId: "CSEC/INST/001",
+      department: "Software Engineering",
       telegramUsername: "ermias_web",
+      telegramChatId: "100000006",
+      passwordHash: userPasswordHash,
+      roles: [],
+      prefs: { inApp: true, telegram: true, emailDigest: "daily" },
     },
     {
-      idKey: "cyber-inst",
+      key: "cyber-inst",
       email: "cyber.instructor@csec.astu.edu.et",
       fullName: "Yonas Kassa (Security Lead)",
-      department: "Cybersecurity & Networks",
       universityId: "CSEC/INST/002",
+      department: "Cybersecurity & Networks",
       telegramUsername: "yonas_cyber",
+      telegramChatId: "100000007",
+      passwordHash: userPasswordHash,
+      roles: [],
+      prefs: { inApp: true, telegram: true, emailDigest: "instant" },
     },
     {
-      idKey: "cp-inst",
+      key: "cp-inst",
       email: "cp.instructor@csec.astu.edu.et",
       fullName: "Blen Getachew (Algorithms Coach)",
-      department: "Computer Science",
       universityId: "CSEC/INST/003",
+      department: "Computer Science",
       telegramUsername: "blen_icpc",
+      telegramChatId: "100000008",
+      passwordHash: userPasswordHash,
+      roles: [],
+      prefs: { inApp: true, telegram: false, emailDigest: "daily" },
     },
-  ];
-
-  const instructors = {};
-  for (const inst of instructorsData) {
-    const user = await prisma.user.upsert({
-      where: { email: inst.email },
-      update: {
-        fullName: inst.fullName,
-        department: inst.department,
-        universityId: inst.universityId,
-        isEmailVerified: true,
-      },
-      create: {
-        fullName: inst.fullName,
-        email: inst.email,
-        passwordHash: userPasswordHash,
-        universityId: inst.universityId,
-        department: inst.department,
-        telegramUsername: inst.telegramUsername,
-        isEmailVerified: true,
-      },
-    });
-    instructors[inst.idKey] = user;
-    console.log(`✅ Instructor: ${user.email} (${user.fullName})`);
-  }
-
-  // 2.4 Students
-  const studentsData = [
+    {
+      key: "ai-inst",
+      email: "ai.instructor@csec.astu.edu.et",
+      fullName: "Mikias Tesfaye (Applied AI Lead)",
+      universityId: "CSEC/INST/004",
+      department: "Artificial Intelligence & Data Science",
+      telegramUsername: "mikias_ai",
+      telegramChatId: "100000009",
+      passwordHash: userPasswordHash,
+      roles: [],
+      prefs: { inApp: true, telegram: true, emailDigest: "instant" },
+    },
+    // Students
     {
       key: "abebe",
       email: "student@csec.astu.edu.et",
@@ -222,6 +253,10 @@ async function main() {
       universityId: "UGR/1234/16",
       department: "Computer Science and Engineering",
       telegramUsername: "abebe_csec",
+      telegramChatId: "200000001",
+      passwordHash: userPasswordHash,
+      roles: [],
+      prefs: { inApp: true, telegram: true, emailDigest: "daily" },
     },
     {
       key: "selam",
@@ -230,6 +265,10 @@ async function main() {
       universityId: "UGR/2345/16",
       department: "Software Engineering",
       telegramUsername: "selam_t",
+      telegramChatId: "200000002",
+      passwordHash: userPasswordHash,
+      roles: [],
+      prefs: { inApp: true, telegram: true, emailDigest: "instant" },
     },
     {
       key: "kidus",
@@ -238,6 +277,10 @@ async function main() {
       universityId: "UGR/3456/16",
       department: "Computer Science",
       telegramUsername: "kidus_y",
+      telegramChatId: "200000003",
+      passwordHash: userPasswordHash,
+      roles: [],
+      prefs: { inApp: true, telegram: false, emailDigest: "weekly" },
     },
     {
       key: "meron",
@@ -246,6 +289,10 @@ async function main() {
       universityId: "UGR/4567/16",
       department: "Electrical and Computer Engineering",
       telegramUsername: "meron_h",
+      telegramChatId: "200000004",
+      passwordHash: userPasswordHash,
+      roles: [],
+      prefs: { inApp: true, telegram: true, emailDigest: "daily" },
     },
     {
       key: "yared",
@@ -254,41 +301,59 @@ async function main() {
       universityId: "UGR/7890/16",
       department: "Information Technology",
       telegramUsername: "yared_a",
+      telegramChatId: null,
+      passwordHash: userPasswordHash,
+      roles: [],
+      prefs: { inApp: true, telegram: false, emailDigest: "none" },
     },
-  ];
-
-  const students = {};
-  for (const s of studentsData) {
-    const user = await prisma.user.upsert({
-      where: { email: s.email },
-      update: {
-        fullName: s.fullName,
-        department: s.department,
-        universityId: s.universityId,
-        isEmailVerified: true,
-      },
-      create: {
-        fullName: s.fullName,
-        email: s.email,
-        passwordHash: userPasswordHash,
-        universityId: s.universityId,
-        department: s.department,
-        telegramUsername: s.telegramUsername,
-        isEmailVerified: true,
-      },
-    });
-    students[s.key] = user;
-    console.log(`✅ Student: ${user.email} (${user.fullName})`);
-  }
-
-  // 2.5 Guests / Applicants
-  const guestsData = [
+    {
+      key: "hana",
+      email: "hana.student@csec.astu.edu.et",
+      fullName: "Hana Girma",
+      universityId: "UGR/8123/16",
+      department: "Software Engineering",
+      telegramUsername: "hana_g",
+      telegramChatId: "200000006",
+      passwordHash: userPasswordHash,
+      roles: [],
+      prefs: { inApp: true, telegram: true, emailDigest: "daily" },
+    },
+    {
+      key: "bereket",
+      email: "bereket.student@csec.astu.edu.et",
+      fullName: "Bereket Tsegaye",
+      universityId: "UGR/8234/16",
+      department: "Computer Science",
+      telegramUsername: "bereket_t",
+      telegramChatId: null,
+      passwordHash: userPasswordHash,
+      roles: [],
+      prefs: { inApp: true, telegram: false, emailDigest: "weekly" },
+    },
+    {
+      key: "solomon",
+      email: "solomon.student@csec.astu.edu.et",
+      fullName: "Solomon Bekele",
+      universityId: "UGR/8345/16",
+      department: "Computer Science and Engineering",
+      telegramUsername: "solomon_b",
+      telegramChatId: "200000008",
+      passwordHash: userPasswordHash,
+      roles: [],
+      prefs: { inApp: true, telegram: true, emailDigest: "daily" },
+    },
+    // Guests / Applicants
     {
       key: "chaltu",
       email: "applicant@csec.astu.edu.et",
       fullName: "Chaltu Desta",
       universityId: "UGR/5678/16",
       department: "Electrical and Computer Engineering",
+      telegramUsername: "chaltu_d",
+      telegramChatId: "300000001",
+      passwordHash: userPasswordHash,
+      roles: [{ role: "GUEST", scopeType: "GLOBAL", scopeId: null }],
+      prefs: { inApp: true, telegram: true, emailDigest: "daily" },
     },
     {
       key: "dawit",
@@ -296,6 +361,11 @@ async function main() {
       fullName: "Dawit Mengistu",
       universityId: "UGR/6789/16",
       department: "Civil Engineering",
+      telegramUsername: null,
+      telegramChatId: null,
+      passwordHash: userPasswordHash,
+      roles: [{ role: "GUEST", scopeType: "GLOBAL", scopeId: null }],
+      prefs: { inApp: true, telegram: false, emailDigest: "none" },
     },
     {
       key: "helen",
@@ -303,855 +373,1816 @@ async function main() {
       fullName: "Helen Berhanu",
       universityId: "UGR/9012/16",
       department: "Computer Science",
+      telegramUsername: "helen_b",
+      telegramChatId: null,
+      passwordHash: userPasswordHash,
+      roles: [{ role: "GUEST", scopeType: "GLOBAL", scopeId: null }],
+      prefs: { inApp: true, telegram: false, emailDigest: "weekly" },
     },
   ];
 
-  const guests = {};
-  for (const g of guestsData) {
+  const users = {};
+  for (const def of userDefs) {
+    const id = deterministicUuid(`user:${def.key}`);
     const user = await prisma.user.upsert({
-      where: { email: g.email },
+      where: { email: def.email },
       update: {
-        fullName: g.fullName,
-        department: g.department,
-        universityId: g.universityId,
+        fullName: def.fullName,
+        universityId: def.universityId,
+        department: def.department,
+        telegramUsername: def.telegramUsername,
+        telegramChatId: def.telegramChatId,
+        passwordHash: def.passwordHash,
         isEmailVerified: true,
       },
       create: {
-        fullName: g.fullName,
-        email: g.email,
-        passwordHash: userPasswordHash,
-        universityId: g.universityId,
-        department: g.department,
+        id,
+        fullName: def.fullName,
+        email: def.email,
+        passwordHash: def.passwordHash,
+        universityId: def.universityId,
+        department: def.department,
+        telegramUsername: def.telegramUsername,
+        telegramChatId: def.telegramChatId,
         isEmailVerified: true,
       },
     });
-    await ensureRoleAssignment(user.id, "GUEST", "GLOBAL", null);
-    guests[g.key] = user;
-    console.log(`✅ Guest: ${user.email} [GUEST (GLOBAL)]`);
+
+    for (const r of def.roles) {
+      await ensureRoleAssignment(user.id, r.role, r.scopeType, r.scopeId);
+    }
+
+    await prisma.notificationPreference.upsert({
+      where: { userId: user.id },
+      update: { preferences: def.prefs },
+      create: {
+        id: deterministicUuid(`notif-pref:${def.key}`),
+        userId: user.id,
+        preferences: def.prefs,
+      },
+    });
+
+    users[def.key] = user;
   }
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // 3. BOOTCAMPS (6 Lifecycle Phases)
-  // ───────────────────────────────────────────────────────────────────────────
-  const now = new Date();
-  const oneDay = 24 * 60 * 60 * 1000;
+  console.log(`✅ Seeded ${Object.keys(users).length} Users + NotificationPreferences`);
+  return users;
+}
 
-  // 3.1 ACTIVE Bootcamp: Cybersecurity & Defense 2026
-  const cyberBootcamp = await prisma.bootcamp.upsert({
-    where: { id: "demo-bootcamp-cyber-2026" },
-    update: {
-      status: "ACTIVE",
-    },
-    create: {
-      id: "demo-bootcamp-cyber-2026",
+async function seedBootcamps(divisions, users) {
+  const bootcampDefs = [
+    {
+      key: "cyber-2026",
       divisionId: divisions["cybersecurity"].id,
       title: "Cybersecurity & Defense Bootcamp 2026",
-      description: "Rigorous 10-week technical bootcamp covering Linux internals, network reconnaissance, web app penetration testing, and binary exploitation.",
+      description:
+        "Rigorous 10-week technical bootcamp covering Linux internals, network reconnaissance, web app penetration testing, and binary exploitation.",
       status: "ACTIVE",
-      applicationOpenAt: new Date(now.getTime() - 40 * oneDay),
-      applicationCloseAt: new Date(now.getTime() - 25 * oneDay),
-      startDate: new Date(now.getTime() - 21 * oneDay),
-      endDate: new Date(now.getTime() + 49 * oneDay),
+      applicationOpenAt: offsetDate(-40 * ONE_DAY),
+      applicationCloseAt: offsetDate(-25 * ONE_DAY),
+      startDate: offsetDate(-21 * ONE_DAY),
+      endDate: offsetDate(49 * ONE_DAY),
       maxApplicants: 40,
       attendanceWeight: 20,
       individualTaskWeight: 40,
       groupMilestoneWeight: 30,
       peerReviewWeight: 10,
+      instructorKey: "cyber-inst",
     },
-  });
-  await ensureRoleAssignment(instructors["cyber-inst"].id, "INSTRUCTOR", "BOOTCAMP", cyberBootcamp.id);
-  console.log(`✅ Bootcamp: "${cyberBootcamp.title}" [ACTIVE]`);
-
-  // 3.2 OPEN Bootcamp: Fullstack Web Development 2026
-  const webBootcamp = await prisma.bootcamp.upsert({
-    where: { id: "demo-bootcamp-dev-2026" },
-    update: {
-      status: "OPEN",
-    },
-    create: {
-      id: "demo-bootcamp-dev-2026",
-      divisionId: divisions["development"].id,
-      title: "Fullstack Web Development Bootcamp 2026",
-      description: "Intensive 8-week engineering cohort covering PostgreSQL, Express, React, Redux Toolkit, and production cloud architecture.",
-      status: "OPEN",
-      applicationOpenAt: new Date(now.getTime() - 10 * oneDay),
-      applicationCloseAt: new Date(now.getTime() + 5 * oneDay),
-      startDate: new Date(now.getTime() + 7 * oneDay),
-      endDate: new Date(now.getTime() + 63 * oneDay),
-      maxApplicants: 50,
-      attendanceWeight: 20,
-      individualTaskWeight: 40,
-      groupMilestoneWeight: 30,
-      peerReviewWeight: 10,
-    },
-  });
-  await ensureRoleAssignment(instructors["web-inst"].id, "INSTRUCTOR", "BOOTCAMP", webBootcamp.id);
-  console.log(`✅ Bootcamp: "${webBootcamp.title}" [OPEN]`);
-
-  // 3.3 SCREENING Bootcamp: Competitive Programming Winter Camp 2026
-  const cpBootcamp = await prisma.bootcamp.upsert({
-    where: { id: "demo-bootcamp-cp-2026" },
-    update: {
-      status: "SCREENING",
-    },
-    create: {
-      id: "demo-bootcamp-cp-2026",
-      divisionId: divisions["competitive-programming"].id,
-      title: "Competitive Programming Winter Camp 2026",
-      description: "Fast-paced algorithmic training focusing on graph theory, dynamic programming, and ICPC regional contest problems.",
-      status: "SCREENING",
-      applicationOpenAt: new Date(now.getTime() - 15 * oneDay),
-      applicationCloseAt: new Date(now.getTime() - 1 * oneDay),
-      startDate: new Date(now.getTime() + 14 * oneDay),
-      endDate: new Date(now.getTime() + 42 * oneDay),
-      maxApplicants: 30,
-      attendanceWeight: 25,
-      individualTaskWeight: 50,
-      groupMilestoneWeight: 15,
-      peerReviewWeight: 10,
-    },
-  });
-  await ensureRoleAssignment(instructors["cp-inst"].id, "INSTRUCTOR", "BOOTCAMP", cpBootcamp.id);
-  console.log(`✅ Bootcamp: "${cpBootcamp.title}" [SCREENING]`);
-
-  // 3.4 DRAFT Bootcamp: Applied Generative AI & Deep Learning 2026
-  const aiBootcamp = await prisma.bootcamp.upsert({
-    where: { id: "demo-bootcamp-ai-2026" },
-    update: {
-      status: "DRAFT",
-    },
-    create: {
-      id: "demo-bootcamp-ai-2026",
+    {
+      key: "ai-2026",
       divisionId: divisions["applied-ai"].id,
-      title: "Applied Generative AI & Deep Learning 2026",
-      description: "Hands-on engineering cohort building transformer models, vector retrieval pipelines, and autonomous agent systems.",
-      status: "DRAFT",
-      startDate: new Date(now.getTime() + 60 * oneDay),
-      endDate: new Date(now.getTime() + 120 * oneDay),
+      title: "Applied AI & LLM Engineering Bootcamp 2026",
+      description:
+        "Hands-on engineering cohort building transformer pipelines, retrieval-augmented generation systems, and evaluation harnesses.",
+      status: "ACTIVE",
+      applicationOpenAt: offsetDate(-35 * ONE_DAY),
+      applicationCloseAt: offsetDate(-20 * ONE_DAY),
+      startDate: offsetDate(-14 * ONE_DAY),
+      endDate: offsetDate(56 * ONE_DAY),
       maxApplicants: 35,
       attendanceWeight: 20,
       individualTaskWeight: 35,
       groupMilestoneWeight: 35,
       peerReviewWeight: 10,
+      instructorKey: "ai-inst",
     },
-  });
-  console.log(`✅ Bootcamp: "${aiBootcamp.title}" [DRAFT]`);
-
-  // 3.5 COMPLETED Bootcamp: Fullstack Web Development Cohort 2025
-  const completedBootcamp = await prisma.bootcamp.upsert({
-    where: { id: "demo-bootcamp-dev-2025" },
-    update: {
-      status: "COMPLETED",
-    },
-    create: {
-      id: "demo-bootcamp-dev-2025",
+    {
+      key: "dev-2026",
       divisionId: divisions["development"].id,
-      title: "Fullstack Web Development Cohort 2025",
-      description: "Previous year web development cohort. Successfully inducted standout software engineering candidates.",
-      status: "COMPLETED",
-      startDate: new Date(now.getTime() - 120 * oneDay),
-      endDate: new Date(now.getTime() - 30 * oneDay),
+      title: "Fullstack Web Development Bootcamp 2026",
+      description:
+        "Intensive 8-week engineering cohort covering PostgreSQL, Express, React, Redux Toolkit, and production cloud architecture.",
+      status: "OPEN",
+      applicationOpenAt: offsetDate(-10 * ONE_DAY),
+      applicationCloseAt: offsetDate(7 * ONE_DAY),
+      startDate: offsetDate(10 * ONE_DAY),
+      endDate: offsetDate(66 * ONE_DAY),
+      maxApplicants: 50,
       attendanceWeight: 20,
       individualTaskWeight: 40,
       groupMilestoneWeight: 30,
       peerReviewWeight: 10,
+      instructorKey: "web-inst",
     },
-  });
-  console.log(`✅ Bootcamp: "${completedBootcamp.title}" [COMPLETED]`);
-
-  // 3.6 ARCHIVED Bootcamp: ICPC National Qualifier Training 2025
-  const archivedBootcamp = await prisma.bootcamp.upsert({
-    where: { id: "demo-bootcamp-cp-2025" },
-    update: {
-      status: "ARCHIVED",
-    },
-    create: {
-      id: "demo-bootcamp-cp-2025",
+    {
+      key: "cp-2026",
       divisionId: divisions["competitive-programming"].id,
-      title: "ICPC National Qualifier Training 2025",
-      description: "Historical contest preparation archive.",
-      status: "ARCHIVED",
-      startDate: new Date(now.getTime() - 250 * oneDay),
-      endDate: new Date(now.getTime() - 180 * oneDay),
+      title: "Competitive Programming Winter Camp 2026",
+      description:
+        "Fast-paced algorithmic training focusing on graph theory, dynamic programming, and ICPC regional contest problems.",
+      status: "SCREENING",
+      applicationOpenAt: offsetDate(-18 * ONE_DAY),
+      applicationCloseAt: offsetDate(-2 * ONE_DAY),
+      startDate: offsetDate(14 * ONE_DAY),
+      endDate: offsetDate(42 * ONE_DAY),
+      maxApplicants: 30,
       attendanceWeight: 25,
       individualTaskWeight: 50,
       groupMilestoneWeight: 15,
       peerReviewWeight: 10,
+      instructorKey: "cp-inst",
     },
-  });
-  console.log(`✅ Bootcamp: "${archivedBootcamp.title}" [ARCHIVED]`);
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // 4. ENROLLMENTS & ROLE ASSIGNMENTS
-  // ───────────────────────────────────────────────────────────────────────────
-
-  // 4.1 Cyber Bootcamp (ACTIVE) - Active enrolled students
-  const activeCyberStudents = [
-    { user: students["abebe"], motivation: "Aiming to lead offensive security and CTF team." },
-    { user: students["selam"], motivation: "Top ranking student aiming for binary exploitation excellence." },
-    { user: students["kidus"], motivation: "Passionate about network traffic analysis and defense." },
-    { user: students["meron"], motivation: "Hardware and embedded security specialist." },
+    {
+      key: "ai-research-draft",
+      divisionId: divisions["applied-ai"].id,
+      title: "Computer Vision & Robotics Lab 2026",
+      description:
+        "Upcoming research-focused cohort on edge inference, multimodal perception, and autonomous robotics.",
+      status: "DRAFT",
+      applicationOpenAt: offsetDate(20 * ONE_DAY),
+      applicationCloseAt: offsetDate(40 * ONE_DAY),
+      startDate: offsetDate(50 * ONE_DAY),
+      endDate: offsetDate(110 * ONE_DAY),
+      maxApplicants: 25,
+      attendanceWeight: 20,
+      individualTaskWeight: 35,
+      groupMilestoneWeight: 35,
+      peerReviewWeight: 10,
+      instructorKey: "ai-inst",
+    },
+    {
+      key: "dev-2025",
+      divisionId: divisions["development"].id,
+      title: "Fullstack Web Development Cohort 2025",
+      description:
+        "Previous year web development cohort. Successfully inducted standout software engineering candidates.",
+      status: "COMPLETED",
+      applicationOpenAt: offsetDate(-150 * ONE_DAY),
+      applicationCloseAt: offsetDate(-130 * ONE_DAY),
+      startDate: offsetDate(-120 * ONE_DAY),
+      endDate: offsetDate(-30 * ONE_DAY),
+      maxApplicants: 45,
+      attendanceWeight: 20,
+      individualTaskWeight: 40,
+      groupMilestoneWeight: 30,
+      peerReviewWeight: 10,
+      instructorKey: "web-inst",
+    },
+    {
+      key: "cp-2025",
+      divisionId: divisions["competitive-programming"].id,
+      title: "ICPC National Qualifier Training 2025",
+      description: "Historical contest preparation archive.",
+      status: "ARCHIVED",
+      applicationOpenAt: offsetDate(-280 * ONE_DAY),
+      applicationCloseAt: offsetDate(-260 * ONE_DAY),
+      startDate: offsetDate(-250 * ONE_DAY),
+      endDate: offsetDate(-180 * ONE_DAY),
+      maxApplicants: 30,
+      attendanceWeight: 25,
+      individualTaskWeight: 50,
+      groupMilestoneWeight: 15,
+      peerReviewWeight: 10,
+      instructorKey: "cp-inst",
+    },
   ];
 
-  for (const { user, motivation } of activeCyberStudents) {
-    await ensureRoleAssignment(user.id, "STUDENT", "BOOTCAMP", cyberBootcamp.id);
-    await prisma.enrollment.upsert({
-      where: { userId_bootcampId: { userId: user.id, bootcampId: cyberBootcamp.id } },
-      update: { status: "STUDENT" },
-      create: {
-        userId: user.id,
-        bootcampId: cyberBootcamp.id,
-        status: "STUDENT",
-        motivation,
-        experience: "2nd/3rd year ASTU engineering with core CS coursework.",
-        portfolioUrl: "https://github.com/csec-astu",
-      },
+  const bootcamps = {};
+  for (const def of bootcampDefs) {
+    const { key, instructorKey, ...data } = def;
+    const id = deterministicUuid(`bootcamp:${key}`);
+    const bootcamp = await prisma.bootcamp.upsert({
+      where: { id },
+      update: data,
+      create: { id, ...data },
     });
+    await ensureRoleAssignment(users[instructorKey].id, "INSTRUCTOR", "BOOTCAMP", bootcamp.id);
+    bootcamps[key] = bootcamp;
   }
 
-  // 4.2 Web Bootcamp 2026 (OPEN) - Mixed applicant & student states
-  await ensureRoleAssignment(students["abebe"].id, "STUDENT", "BOOTCAMP", webBootcamp.id);
-  await prisma.enrollment.upsert({
-    where: { userId_bootcampId: { userId: students["abebe"].id, bootcampId: webBootcamp.id } },
-    update: { status: "STUDENT" },
-    create: {
-      userId: students["abebe"].id,
-      bootcampId: webBootcamp.id,
+  console.log(`✅ Seeded ${Object.keys(bootcamps).length} Bootcamps across all 6 lifecycle statuses`);
+  return bootcamps;
+}
+
+async function seedEnrollments(bootcamps, users) {
+  const enrollmentDefs = [
+    // Cyber 2026 (ACTIVE) - 4 active students + 1 DROPPED
+    {
+      key: "cyber26:abebe",
+      userKey: "abebe",
+      bootcampKey: "cyber-2026",
       status: "STUDENT",
+      grantStudentRole: true,
+      motivation: "Aiming to lead offensive security and CTF team.",
+      experience: "2nd year ASTU CS with Linux and Python scripting background.",
+      portfolioUrl: "https://github.com/abebe-bikila-sec",
+    },
+    {
+      key: "cyber26:selam",
+      userKey: "selam",
+      bootcampKey: "cyber-2026",
+      status: "STUDENT",
+      grantStudentRole: true,
+      motivation: "Top ranking student aiming for binary exploitation excellence.",
+      experience: "Inducted Web 2025 alumna expanding into application security.",
+      portfolioUrl: "https://github.com/selam-tadesse",
+    },
+    {
+      key: "cyber26:kidus",
+      userKey: "kidus",
+      bootcampKey: "cyber-2026",
+      status: "STUDENT",
+      grantStudentRole: true,
+      motivation: "Passionate about network traffic analysis and defense.",
+      experience: "Built packet inspection utilities in C and Python.",
+      portfolioUrl: "https://github.com/kidus-yohannes",
+    },
+    {
+      key: "cyber26:meron",
+      userKey: "meron",
+      bootcampKey: "cyber-2026",
+      status: "STUDENT",
+      grantStudentRole: true,
+      motivation: "Hardware and embedded security specialist.",
+      experience: "ECE coursework in microcontrollers and UART debugging.",
+      portfolioUrl: "https://github.com/meron-hailu",
+    },
+    {
+      key: "cyber26:bereket",
+      userKey: "bereket",
+      bootcampKey: "cyber-2026",
+      status: "DROPPED",
+      grantStudentRole: false,
+      motivation: "Wanted to explore security fundamentals alongside coursework.",
+      experience: "Introductory networking knowledge.",
+      portfolioUrl: null,
+    },
+
+    // Applied AI 2026 (ACTIVE) - 4 active students
+    {
+      key: "ai26:hana",
+      userKey: "hana",
+      bootcampKey: "ai-2026",
+      status: "STUDENT",
+      grantStudentRole: true,
+      motivation: "Focused on building reliable RAG pipelines for Amharic NLP.",
+      experience: "PyTorch, scikit-learn, and FastAPI experience.",
+      portfolioUrl: "https://github.com/hana-girma",
+    },
+    {
+      key: "ai26:solomon",
+      userKey: "solomon",
+      bootcampKey: "ai-2026",
+      status: "STUDENT",
+      grantStudentRole: true,
+      motivation: "Interested in LLM evaluation and agent orchestration.",
+      experience: "Data science internship and Kaggle competitions.",
+      portfolioUrl: "https://github.com/solomon-bekele",
+    },
+    {
+      key: "ai26:selam",
+      userKey: "selam",
+      bootcampKey: "ai-2026",
+      status: "STUDENT",
+      grantStudentRole: true,
+      motivation: "Applying AI security & prompt injection defense principles.",
+      experience: "Fullstack + security foundation.",
+      portfolioUrl: "https://github.com/selam-tadesse",
+    },
+    {
+      key: "ai26:kidus",
+      userKey: "kidus",
+      bootcampKey: "ai-2026",
+      status: "STUDENT",
+      grantStudentRole: true,
+      motivation: "Exploring vector search and anomaly detection models.",
+      experience: "Python and linear algebra coursework.",
+      portfolioUrl: "https://github.com/kidus-yohannes",
+    },
+
+    // Web 2026 (OPEN) - 1 pre-enrolled student, 1 APPLICANT, 1 APPLICANT_REJECTED
+    {
+      key: "dev26:abebe",
+      userKey: "abebe",
+      bootcampKey: "dev-2026",
+      status: "STUDENT",
+      grantStudentRole: true,
       motivation: "Eager to expand into production distributed backend architecture.",
       experience: "Completed intro web stack, built club portal prototype.",
+      portfolioUrl: "https://github.com/abebe-bikila-sec",
     },
-  });
-
-  // Guest applicant (Pending)
-  await prisma.enrollment.upsert({
-    where: { userId_bootcampId: { userId: guests["chaltu"].id, bootcampId: webBootcamp.id } },
-    update: { status: "APPLICANT" },
-    create: {
-      userId: guests["chaltu"].id,
-      bootcampId: webBootcamp.id,
+    {
+      key: "dev26:chaltu",
+      userKey: "chaltu",
+      bootcampKey: "dev-2026",
       status: "APPLICANT",
-      motivation: "Passionate about UI/UX and fullstack web design. Want to build campus management tools.",
+      grantStudentRole: false,
+      motivation: "Passionate about UI/UX and fullstack web design. Want to build campus tools.",
       experience: "Self-taught HTML/CSS/JavaScript and basic Node.js.",
       portfolioUrl: "https://github.com/chaltu-desta",
     },
-  });
-
-  // Guest applicant (Rejected)
-  await prisma.enrollment.upsert({
-    where: { userId_bootcampId: { userId: guests["dawit"].id, bootcampId: webBootcamp.id } },
-    update: { status: "APPLICANT_REJECTED" },
-    create: {
-      userId: guests["dawit"].id,
-      bootcampId: webBootcamp.id,
+    {
+      key: "dev26:dawit",
+      userKey: "dawit",
+      bootcampKey: "dev-2026",
       status: "APPLICANT_REJECTED",
+      grantStudentRole: false,
       motivation: "Looking to switch from Civil to Software.",
       experience: "No previous programming experience.",
+      portfolioUrl: null,
     },
-  });
 
-  // 4.3 Completed Bootcamp 2025 Enrollments (for Induction decision demonstrations)
-  const completedEnrollments = [
-    { user: students["selam"], status: "INDUCTED", motivation: "Graduated with honors." },
-    { user: students["abebe"], status: "INDUCTED", motivation: "Completed all capstone milestones." },
-    { user: students["yared"], status: "NOT_INDUCTED", motivation: "Did not meet submission thresholds." },
+    // CP Winter Camp 2026 (SCREENING)
+    {
+      key: "cp26:bereket",
+      userKey: "bereket",
+      bootcampKey: "cp-2026",
+      status: "APPLICANT",
+      grantStudentRole: false,
+      motivation: "Preparing for the Ethiopian Collegiate Programming Contest.",
+      experience: "Solved 180+ problems on Codeforces (Specialist).",
+      portfolioUrl: "https://codeforces.com/profile/bereket_t",
+    },
+    {
+      key: "cp26:chaltu",
+      userKey: "chaltu",
+      bootcampKey: "cp-2026",
+      status: "APPLICANT",
+      grantStudentRole: false,
+      motivation: "Strengthening algorithmic foundations for technical interviews.",
+      experience: "Completed Data Structures and Algorithms course.",
+      portfolioUrl: null,
+    },
+    {
+      key: "cp26:dawit",
+      userKey: "dawit",
+      bootcampKey: "cp-2026",
+      status: "APPLICANT_REJECTED",
+      grantStudentRole: false,
+      motivation: "Curious about competitive programming.",
+      experience: "Did not complete screening qualifier problem set.",
+      portfolioUrl: null,
+    },
+
+    // Web Cohort 2025 (COMPLETED) - INDUCTED & NOT_INDUCTED
+    {
+      key: "dev25:selam",
+      userKey: "selam",
+      bootcampKey: "dev-2025",
+      status: "INDUCTED",
+      grantStudentRole: false,
+      motivation: "Graduated with honors in fullstack engineering.",
+      experience: "Built club attendance & project showcase platform.",
+      portfolioUrl: "https://github.com/selam-tadesse",
+    },
+    {
+      key: "dev25:abebe",
+      userKey: "abebe",
+      bootcampKey: "dev-2025",
+      status: "INDUCTED",
+      grantStudentRole: false,
+      motivation: "Completed all capstone milestones and peer reviews.",
+      experience: "Backend API design with Express & PostgreSQL.",
+      portfolioUrl: "https://github.com/abebe-bikila-sec",
+    },
+    {
+      key: "dev25:yared",
+      userKey: "yared",
+      bootcampKey: "dev-2025",
+      status: "NOT_INDUCTED",
+      grantStudentRole: false,
+      motivation: "Wanted to learn fullstack React and PostgreSQL.",
+      experience: "Basic JavaScript familiarity.",
+      portfolioUrl: null,
+    },
   ];
 
-  const completedEnrollmentRecords = {};
-  for (const item of completedEnrollments) {
+  const enrollments = {};
+  for (const def of enrollmentDefs) {
+    const user = users[def.userKey];
+    const bootcamp = bootcamps[def.bootcampKey];
+    const id = deterministicUuid(`enrollment:${def.key}`);
+
     const enr = await prisma.enrollment.upsert({
-      where: { userId_bootcampId: { userId: item.user.id, bootcampId: completedBootcamp.id } },
-      update: { status: item.status },
+      where: { userId_bootcampId: { userId: user.id, bootcampId: bootcamp.id } },
+      update: {
+        status: def.status,
+        motivation: def.motivation,
+        experience: def.experience,
+        portfolioUrl: def.portfolioUrl,
+      },
       create: {
-        userId: item.user.id,
-        bootcampId: completedBootcamp.id,
-        status: item.status,
-        motivation: item.motivation,
+        id,
+        userId: user.id,
+        bootcampId: bootcamp.id,
+        status: def.status,
+        motivation: def.motivation,
+        experience: def.experience,
+        portfolioUrl: def.portfolioUrl,
       },
     });
-    completedEnrollmentRecords[item.user.email] = enr;
+
+    if (def.grantStudentRole) {
+      await ensureRoleAssignment(user.id, "STUDENT", "BOOTCAMP", bootcamp.id);
+    }
+
+    enrollments[def.key] = enr;
   }
-  console.log(`✅ Configured realistic Enrollments across active, open, and completed cohorts`);
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // 5. INDUCTION DECISIONS (4-Signal Transparent Model Demo)
-  // ───────────────────────────────────────────────────────────────────────────
-  // Selamawit: Top performer (>75% cutoff) -> INDUCTED
-  await prisma.inductionDecision.upsert({
-    where: { enrollmentId: completedEnrollmentRecords[students["selam"].email].id },
-    update: {},
-    create: {
-      enrollmentId: completedEnrollmentRecords[students["selam"].email].id,
-      decision: "INDUCTED",
-      computedScoreAtDecision: 94.2,
-      overrideNote: "Outstanding technical mastery: 100% session attendance and excellent capstone leadership.",
-      decidedById: superAdmin.id,
-      decidedAt: new Date(now.getTime() - 25 * oneDay),
-    },
-  });
+  console.log(`✅ Seeded ${Object.keys(enrollments).length} Enrollments (covering all EnrollmentStatus values)`);
+  return enrollments;
+}
 
-  // Abebe: Met criteria (>75% cutoff) -> INDUCTED
-  await prisma.inductionDecision.upsert({
-    where: { enrollmentId: completedEnrollmentRecords[students["abebe"].email].id },
-    update: {},
-    create: {
-      enrollmentId: completedEnrollmentRecords[students["abebe"].email].id,
-      decision: "INDUCTED",
-      computedScoreAtDecision: 81.5,
-      overrideNote: "Strong turn-in rate on lab deliverables and high peer review scores.",
-      decidedById: divAdmins["development"].id,
-      decidedAt: new Date(now.getTime() - 25 * oneDay),
-    },
-  });
+async function seedCyberBootcampOperations(bootcamps, users) {
+  const bootcamp = bootcamps["cyber-2026"];
+  const instructorId = users["cyber-inst"].id;
 
-  // Yared: Under criteria (<75% cutoff) -> NOT_INDUCTED
-  await prisma.inductionDecision.upsert({
-    where: { enrollmentId: completedEnrollmentRecords[students["yared"].email].id },
-    update: {},
-    create: {
-      enrollmentId: completedEnrollmentRecords[students["yared"].email].id,
-      decision: "NOT_INDUCTED",
-      computedScoreAtDecision: 58.4,
-      overrideNote: "Missed 4 mandatory lab submissions and had an attendance rate below 60%. Encouraged to re-apply.",
-      decidedById: divAdmins["development"].id,
-      decidedAt: new Date(now.getTime() - 25 * oneDay),
-    },
-  });
-  console.log(`✅ Seeded Induction Decisions demonstrating the 4-Signal Threshold Model`);
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // 6. SESSIONS & ATTENDANCE CODES
-  // ───────────────────────────────────────────────────────────────────────────
-  const cyberInstId = instructors["cyber-inst"].id;
-
-  // Session 1: Past / Completed
-  const session1Start = new Date(now.getTime() - 14 * oneDay);
-  session1Start.setHours(9, 0, 0, 0);
-  const session1End = new Date(session1Start.getTime() + 3 * 60 * 60 * 1000);
-
-  const session1 = await prisma.session.upsert({
-    where: { id: "demo-cyber-session-1" },
-    update: {},
-    create: {
-      id: "demo-cyber-session-1",
-      bootcampId: cyberBootcamp.id,
-      instructorId: cyberInstId,
+  // ── Sessions (all 5 SessionStatus values) ───────────────────────────────────
+  const sessionDefs = [
+    {
+      key: "cyber:s1",
       title: "Session 1: Linux Internals, Bash Scripting & Network Recon",
-      description: "Kernel architecture, process management, shell automation, and active port scanning with Nmap.",
+      description:
+        "Kernel architecture, process management, shell automation, and active port scanning with Nmap.",
       location: "Lab 402 / Block 513",
-      startTime: session1Start,
-      endTime: session1End,
+      startTime: dayAt(-14, 9, 0),
+      endTime: dayAt(-14, 12, 0),
       status: "COMPLETED",
+      rejectionNote: null,
     },
-  });
-
-  // Attendance Records for Session 1
-  const s1Attendance = [
-    { user: students["selam"], status: "PRESENT", timeOffset: 5 },
-    { user: students["abebe"], status: "PRESENT", timeOffset: 12 },
-    { user: students["kidus"], status: "LATE", timeOffset: 35 },
-    { user: students["meron"], status: "PRESENT", timeOffset: 8 },
+    {
+      key: "cyber:s2",
+      title: "Session 2: Web App Penetration Testing & OWASP Top 10",
+      description:
+        "Hands-on injection exploitation, cross-site scripting (XSS), CSRF mitigations, and JWT validation bypasses.",
+      location: "ASTU Main Computer Lab B",
+      startTime: offsetDate(-20 * ONE_MINUTE),
+      endTime: offsetDate(100 * ONE_MINUTE),
+      status: "APPROVED",
+      rejectionNote: null,
+    },
+    {
+      key: "cyber:s3",
+      title: "Session 3: Binary Exploitation & Memory Safety Fundamentals",
+      description:
+        "Stack overflows, return-oriented programming (ROP chains), ASLR/DEP mitigations, and Ghidra decompilation.",
+      location: "Room 304, ICT Complex",
+      startTime: dayAt(4, 14, 0),
+      endTime: dayAt(4, 17, 0),
+      status: "APPROVED",
+      rejectionNote: null,
+    },
+    {
+      key: "cyber:s4",
+      title: "Session 4: Malware Analysis Sandbox Engineering",
+      description:
+        "Static and dynamic analysis of real-world ransomware samples inside isolated hypervisor sandboxes.",
+      location: "CSEC Security Lab 1",
+      startTime: dayAt(11, 10, 0),
+      endTime: dayAt(11, 12, 0),
+      status: "PENDING",
+      rejectionNote: null,
+    },
+    {
+      key: "cyber:s5",
+      title: "Session 5: RF Spectrum & Hardware Signal Jamming Lab",
+      description: "Software-defined radio signal interception and active jamming demonstrations.",
+      location: "ECE Signal Lab 201",
+      startTime: dayAt(6, 15, 0),
+      endTime: dayAt(6, 17, 0),
+      status: "REJECTED",
+      rejectionNote:
+        "Requires prior campus RF compliance clearance and shielded Faraday enclosure approval.",
+    },
+    {
+      key: "cyber:s6",
+      title: "Guest Briefing: East Africa CERT Threat Landscape",
+      description: "Guest analyst briefing on regional incident response workflows.",
+      location: "Auditorium B / Zoom Hybrid",
+      startTime: dayAt(-3, 16, 0),
+      endTime: dayAt(-3, 18, 0),
+      status: "CANCELLED",
+      rejectionNote: null,
+    },
   ];
 
-  for (const item of s1Attendance) {
-    await prisma.attendanceRecord.upsert({
-      where: { sessionId_userId: { sessionId: session1.id, userId: item.user.id } },
-      update: { status: item.status },
+  const sessions = {};
+  for (const def of sessionDefs) {
+    const { key, ...data } = def;
+    const id = deterministicUuid(`session:${key}`);
+    sessions[key] = await prisma.session.upsert({
+      where: { id },
+      update: data,
       create: {
-        sessionId: session1.id,
-        userId: item.user.id,
-        status: item.status,
-        submittedAt: new Date(session1Start.getTime() + item.timeOffset * 60 * 1000),
+        id,
+        bootcampId: bootcamp.id,
+        instructorId,
+        ...data,
       },
     });
   }
 
-  // Session 1 Feedback
-  await prisma.sessionFeedback.upsert({
-    where: { sessionId_userId: { sessionId: session1.id, userId: students["selam"].id } },
-    update: {},
+  // Active PIN for live Session 2
+  const codeExpiresAt = offsetDate(45 * ONE_MINUTE);
+  await prisma.attendanceCode.upsert({
+    where: { sessionId: sessions["cyber:s2"].id },
+    update: {
+      code: "749201",
+      windowMinutes: 65,
+      openedAt: offsetDate(-20 * ONE_MINUTE),
+      expiresAt: codeExpiresAt,
+    },
     create: {
-      sessionId: session1.id,
-      userId: students["selam"].id,
+      id: deterministicUuid("att-code:cyber:s2"),
+      sessionId: sessions["cyber:s2"].id,
+      code: "749201",
+      windowMinutes: 65,
+      openedAt: offsetDate(-20 * ONE_MINUTE),
+      expiresAt: codeExpiresAt,
+    },
+  });
+
+  // Attendance Records covering PRESENT, LATE, EXCUSED, ABSENT
+  const attendanceDefs = [
+    {
+      sessionKey: "cyber:s1",
+      userKey: "selam",
+      status: "PRESENT",
+      submittedAt: new Date(sessions["cyber:s1"].startTime.getTime() + 5 * ONE_MINUTE),
+      overrideNote: null,
+    },
+    {
+      sessionKey: "cyber:s1",
+      userKey: "abebe",
+      status: "PRESENT",
+      submittedAt: new Date(sessions["cyber:s1"].startTime.getTime() + 12 * ONE_MINUTE),
+      overrideNote: null,
+    },
+    {
+      sessionKey: "cyber:s1",
+      userKey: "kidus",
+      status: "LATE",
+      submittedAt: new Date(sessions["cyber:s1"].startTime.getTime() + 35 * ONE_MINUTE),
+      overrideNote: "Arrived 35m late due to campus shuttle delay.",
+    },
+    {
+      sessionKey: "cyber:s1",
+      userKey: "meron",
+      status: "EXCUSED",
+      submittedAt: null,
+      overrideNote: "Represented ASTU at national robotics qualifiers.",
+    },
+    {
+      sessionKey: "cyber:s1",
+      userKey: "bereket",
+      status: "ABSENT",
+      submittedAt: null,
+      overrideNote: null,
+    },
+    // Session 2 live check-ins: Selam checked in; Abebe intentionally NOT checked in yet for PIN 749201 test
+    {
+      sessionKey: "cyber:s2",
+      userKey: "selam",
+      status: "PRESENT",
+      submittedAt: offsetDate(-15 * ONE_MINUTE),
+      overrideNote: null,
+    },
+    {
+      sessionKey: "cyber:s2",
+      userKey: "kidus",
+      status: "PRESENT",
+      submittedAt: offsetDate(-10 * ONE_MINUTE),
+      overrideNote: null,
+    },
+  ];
+
+  for (const a of attendanceDefs) {
+    const sessionId = sessions[a.sessionKey].id;
+    const userId = users[a.userKey].id;
+    await prisma.attendanceRecord.upsert({
+      where: { sessionId_userId: { sessionId, userId } },
+      update: { status: a.status, submittedAt: a.submittedAt, overrideNote: a.overrideNote },
+      create: {
+        id: deterministicUuid(`att:${a.sessionKey}:${a.userKey}`),
+        sessionId,
+        userId,
+        status: a.status,
+        submittedAt: a.submittedAt,
+        overrideNote: a.overrideNote,
+      },
+    });
+  }
+
+  // Session Feedback
+  const feedbackDefs = [
+    {
+      sessionKey: "cyber:s1",
+      userKey: "selam",
       rating: 5,
       comment: "Incredible hands-on depth with bash piping and socket programming.",
     },
-  });
-  await prisma.sessionFeedback.upsert({
-    where: { sessionId_userId: { sessionId: session1.id, userId: students["abebe"].id } },
-    update: {},
-    create: {
-      sessionId: session1.id,
-      userId: students["abebe"].id,
+    {
+      sessionKey: "cyber:s1",
+      userKey: "abebe",
       rating: 4,
       comment: "Very informative. More Wireshark capture time would be awesome.",
     },
-  });
-
-  // Session 2: LIVE TODAY with active PIN
-  const session2Start = new Date(now.getTime() - 20 * 60 * 1000); // Started 20 mins ago
-  const session2End = new Date(now.getTime() + 100 * 60 * 1000); // Ends in 100 mins
-
-  const session2 = await prisma.session.upsert({
-    where: { id: "demo-cyber-session-2" },
-    update: {
-      startTime: session2Start,
-      endTime: session2End,
-      status: "APPROVED",
+    {
+      sessionKey: "cyber:s1",
+      userKey: "kidus",
+      rating: 5,
+      comment: "Nmap NSE scripting walkthrough was super practical.",
     },
-    create: {
-      id: "demo-cyber-session-2",
-      bootcampId: cyberBootcamp.id,
-      instructorId: cyberInstId,
-      title: "Session 2: Web App Penetration Testing & OWASP Top 10",
-      description: "Hands-on injection exploitation, cross-site scripting (XSS), CSRF mitigations, and JWT validation bypasses.",
-      location: "ASTU Main Computer Lab B",
-      startTime: session2Start,
-      endTime: session2End,
-      status: "APPROVED",
-    },
-  });
+  ];
 
-  // Active Attendance PIN code (Valid for 45 mins from session open)
-  const codeExpiresAt = new Date(now.getTime() + 25 * 60 * 1000); // 25 mins remaining!
-  await prisma.attendanceCode.upsert({
-    where: { sessionId: session2.id },
-    update: {
-      code: "749201",
-      expiresAt: codeExpiresAt,
-    },
-    create: {
-      sessionId: session2.id,
-      code: "749201",
-      windowMinutes: 45,
-      openedAt: new Date(now.getTime() - 20 * 60 * 1000),
-      expiresAt: codeExpiresAt,
-    },
-  });
+  for (const f of feedbackDefs) {
+    const sessionId = sessions[f.sessionKey].id;
+    const userId = users[f.userKey].id;
+    await prisma.sessionFeedback.upsert({
+      where: { sessionId_userId: { sessionId, userId } },
+      update: { rating: f.rating, comment: f.comment },
+      create: {
+        id: deterministicUuid(`feedback:${f.sessionKey}:${f.userKey}`),
+        sessionId,
+        userId,
+        rating: f.rating,
+        comment: f.comment,
+      },
+    });
+  }
 
-  // Selamawit already checked in with PIN; Abebe has NOT checked in yet (ready to test PIN in UI!)
-  await prisma.attendanceRecord.upsert({
-    where: { sessionId_userId: { sessionId: session2.id, userId: students["selam"].id } },
-    update: {},
-    create: {
-      sessionId: session2.id,
-      userId: students["selam"].id,
-      status: "PRESENT",
-      submittedAt: new Date(now.getTime() - 15 * 60 * 1000),
-    },
-  });
-
-  // Session 3: Upcoming Session
-  const session3Start = new Date(now.getTime() + 4 * oneDay);
-  session3Start.setHours(14, 0, 0, 0);
-  const session3End = new Date(session3Start.getTime() + 3 * 60 * 60 * 1000);
-
-  await prisma.session.upsert({
-    where: { id: "demo-cyber-session-3" },
-    update: {},
-    create: {
-      id: "demo-cyber-session-3",
-      bootcampId: cyberBootcamp.id,
-      instructorId: cyberInstId,
-      title: "Session 3: Binary Exploitation & Memory Safety Fundamentals",
-      description: "Stack overflows, return-oriented programming (ROP chains), ASLR/DEP mitigations, and Ghidra decompilation.",
-      location: "Room 304, ICT Complex",
-      startTime: session3Start,
-      endTime: session3End,
-      status: "APPROVED",
-    },
-  });
-
-  // Session 4: Proposed Session (PENDING Admin approval)
-  const session4Start = new Date(now.getTime() + 11 * oneDay);
-  session4Start.setHours(10, 0, 0, 0);
-  const session4End = new Date(session4Start.getTime() + 2 * 60 * 60 * 1000);
-
-  await prisma.session.upsert({
-    where: { id: "demo-cyber-session-4" },
-    update: {},
-    create: {
-      id: "demo-cyber-session-4",
-      bootcampId: cyberBootcamp.id,
-      instructorId: cyberInstId,
-      title: "Session 4: Malware Analysis Sandbox Engineering",
-      description: "Static and dynamic analysis of real-world ransomware samples inside isolated hypervisor sandboxes.",
-      location: "CSEC Security Lab 1",
-      startTime: session4Start,
-      endTime: session4End,
-      status: "PENDING",
-    },
-  });
-  console.log(`✅ Seeded Sessions: Completed, Active (PIN: 749201), Upcoming, and Pending Approval`);
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // 7. TASKS & SUBMISSIONS
-  // ───────────────────────────────────────────────────────────────────────────
-
-  // 7.1 Individual Lab 1 (Past & Graded)
+  // ── Tasks ───────────────────────────────────────────────────────────────────
   const task1 = await prisma.task.upsert({
-    where: { id: "demo-cyber-task-1" },
-    update: {},
+    where: { id: deterministicUuid("task:cyber:lab1") },
+    update: { deadline: offsetDate(-7 * ONE_DAY) },
     create: {
-      id: "demo-cyber-task-1",
-      bootcampId: cyberBootcamp.id,
+      id: deterministicUuid("task:cyber:lab1"),
+      bootcampId: bootcamp.id,
       type: "INDIVIDUAL",
       title: "Lab 1: Network Traffic Dissection & Threat Hunt",
-      description: "Analyze provided PCAP capture files, identify beaconing malware, and write Snort IDS detection rules.",
+      description:
+        "Analyze provided PCAP capture files, identify beaconing malware, and write Snort IDS detection rules.",
       instructions: "Submit an executive investigation summary and the verified snort.rules file.",
       submissionType: "FILE",
-      deadline: new Date(now.getTime() - 7 * oneDay),
+      deadline: offsetDate(-7 * ONE_DAY),
       maxScore: 100,
       allowLateSubmission: true,
       latePenaltyPercent: 10,
       allowResubmission: true,
+      peerReviewRequired: false,
     },
   });
 
-  // Graded Submissions for Task 1
-  await prisma.submission.upsert({
-    where: { id: "demo-sub-task1-selam" },
-    update: {},
+  const task2 = await prisma.task.upsert({
+    where: { id: deterministicUuid("task:cyber:lab2") },
+    update: { deadline: offsetDate(4 * ONE_DAY) },
     create: {
-      id: "demo-sub-task1-selam",
+      id: deterministicUuid("task:cyber:lab2"),
+      bootcampId: bootcamp.id,
+      type: "INDIVIDUAL",
+      title: "Lab 2: Automated SQL Injection & Blind Exploit Suite",
+      description:
+        "Develop a Python script that discovers time-based blind SQL injection vulnerabilities and extracts database schema metadata.",
+      instructions:
+        "Push your repository with automated tests and submit your public GitHub repository link.",
+      submissionType: "GITHUB_LINK",
+      deadline: offsetDate(4 * ONE_DAY),
+      maxScore: 100,
+      allowLateSubmission: false,
+      allowResubmission: true,
+      peerReviewRequired: false,
+    },
+  });
+
+  const capstoneM1 = await prisma.task.upsert({
+    where: { id: deterministicUuid("task:cyber:capstone-m1") },
+    update: { deadline: offsetDate(10 * ONE_DAY) },
+    create: {
+      id: deterministicUuid("task:cyber:capstone-m1"),
+      bootcampId: bootcamp.id,
+      type: "GROUP_MILESTONE",
+      milestoneNumber: 1,
+      title: "Capstone Milestone 1: Zero-Trust Security Architecture & Threat Model",
+      description:
+        "Produce comprehensive STRIDE threat modeling diagrams and architecture specifications for an enterprise microservices banking portal.",
+      instructions:
+        "Team leaders must submit both the architecture document and the infrastructure GitHub repo.",
+      submissionType: "BOTH",
+      deadline: offsetDate(10 * ONE_DAY),
+      maxScore: 100,
+      allowLateSubmission: false,
+      allowResubmission: true,
+      peerReviewRequired: true,
+    },
+  });
+
+  // ── Individual Submissions (GRADED, RETURNED, version 2 resubmission, NEEDS_IMPROVEMENT, SUBMITTED)
+  const indSubDefs = [
+    {
+      key: "cyber:lab1:selam:v1",
       taskId: task1.id,
-      userId: students["selam"].id,
+      userId: users["selam"].id,
       version: 1,
       fileUrl: "https://csec-astu.storage/labs/selam_pcap_analysis.pdf",
+      githubUrl: null,
       status: "GRADED",
       score: 98,
       qualFlag: "EXCELLENT",
       feedback: "Impeccable Snort rule specificity and accurate timeline reconstruction.",
-      submittedAt: new Date(now.getTime() - 8 * oneDay),
-      gradedAt: new Date(now.getTime() - 6 * oneDay),
-      gradedBy: cyberInstId,
+      submittedAt: offsetDate(-8 * ONE_DAY),
+      gradedAt: offsetDate(-6 * ONE_DAY),
+      gradedBy: instructorId,
     },
-  });
-
-  await prisma.submission.upsert({
-    where: { id: "demo-sub-task1-abebe" },
-    update: {},
-    create: {
-      id: "demo-sub-task1-abebe",
+    {
+      key: "cyber:lab1:abebe:v1",
       taskId: task1.id,
-      userId: students["abebe"].id,
+      userId: users["abebe"].id,
       version: 1,
       fileUrl: "https://csec-astu.storage/labs/abebe_pcap_report.pdf",
+      githubUrl: null,
       status: "GRADED",
       score: 86,
       qualFlag: "SATISFACTORY",
       feedback: "Great analysis of TCP handshakes; minor false positive in DNS query extraction.",
-      submittedAt: new Date(now.getTime() - 7 * oneDay),
-      gradedAt: new Date(now.getTime() - 6 * oneDay),
-      gradedBy: cyberInstId,
+      submittedAt: offsetDate(-7 * ONE_DAY),
+      gradedAt: offsetDate(-6 * ONE_DAY),
+      gradedBy: instructorId,
     },
-  });
-
-  // 7.2 Individual Lab 2 (Active / Due soon)
-  const task2 = await prisma.task.upsert({
-    where: { id: "demo-cyber-task-2" },
-    update: {},
-    create: {
-      id: "demo-cyber-task-2",
-      bootcampId: cyberBootcamp.id,
-      type: "INDIVIDUAL",
-      title: "Lab 2: Automated SQL Injection & Blind Exploit Suite",
-      description: "Develop a Python script that discovers time-based blind SQL injection vulnerabilities and extracts database schema metadata.",
-      instructions: "Push your repository with automated tests and submit your public GitHub repository link.",
-      submissionType: "GITHUB_LINK",
-      deadline: new Date(now.getTime() + 4 * oneDay),
-      maxScore: 100,
-      allowLateSubmission: false,
-      allowResubmission: true,
-    },
-  });
-
-  // Selam submitted Lab 2 (SUBMITTED, ready for instructor grading in dashboard)
-  await prisma.submission.upsert({
-    where: { id: "demo-sub-task2-selam" },
-    update: {},
-    create: {
-      id: "demo-sub-task2-selam",
-      taskId: task2.id,
-      userId: students["selam"].id,
+    {
+      key: "cyber:lab1:kidus:v1",
+      taskId: task1.id,
+      userId: users["kidus"].id,
       version: 1,
+      fileUrl: "https://csec-astu.storage/labs/kidus_pcap_report.pdf",
+      githubUrl: null,
+      status: "GRADED",
+      score: 64,
+      qualFlag: "NEEDS_IMPROVEMENT",
+      feedback:
+        "Identified C2 IP correctly, but missed HTTP exfiltration payload and Snort sid formatting.",
+      submittedAt: offsetDate(-6 * ONE_DAY),
+      gradedAt: offsetDate(-5 * ONE_DAY),
+      gradedBy: instructorId,
+    },
+    // Meron: v1 RETURNED, v2 resubmitted and awaiting grading
+    {
+      key: "cyber:lab1:meron:v1",
+      taskId: task1.id,
+      userId: users["meron"].id,
+      version: 1,
+      fileUrl: "https://csec-astu.storage/labs/meron_pcap_v1.pdf",
+      githubUrl: null,
+      status: "RETURNED",
+      score: null,
+      qualFlag: "NEEDS_IMPROVEMENT",
+      feedback: "Attached wrong PCAP summary appendix. Please resubmit with verified snort.rules.",
+      submittedAt: offsetDate(-7 * ONE_DAY),
+      gradedAt: offsetDate(-6 * ONE_DAY),
+      gradedBy: instructorId,
+    },
+    {
+      key: "cyber:lab1:meron:v2",
+      taskId: task1.id,
+      userId: users["meron"].id,
+      version: 2,
+      fileUrl: "https://csec-astu.storage/labs/meron_pcap_v2_fixed.pdf",
+      githubUrl: null,
+      status: "SUBMITTED",
+      score: null,
+      qualFlag: null,
+      feedback: null,
+      submittedAt: offsetDate(-4 * ONE_DAY),
+      gradedAt: null,
+      gradedBy: null,
+    },
+    // Lab 2 pending submission
+    {
+      key: "cyber:lab2:selam:v1",
+      taskId: task2.id,
+      userId: users["selam"].id,
+      version: 1,
+      fileUrl: null,
       githubUrl: "https://github.com/selam-tadesse/csec-blind-sqli-suite",
       status: "SUBMITTED",
-      submittedAt: new Date(now.getTime() - 2 * 60 * 60 * 1000),
+      score: null,
+      qualFlag: null,
+      feedback: null,
+      submittedAt: offsetDate(-2 * ONE_HOUR),
+      gradedAt: null,
+      gradedBy: null,
     },
-  });
+  ];
 
-  // 7.3 Capstone Milestone Task (Group Milestone + Peer Review)
-  const capstoneTask = await prisma.task.upsert({
-    where: { id: "demo-cyber-task-capstone-m1" },
-    update: {},
-    create: {
-      id: "demo-cyber-task-capstone-m1",
-      bootcampId: cyberBootcamp.id,
-      type: "GROUP_MILESTONE",
-      milestoneNumber: 1,
-      title: "Capstone Milestone 1: Zero-Trust Security Architecture & Threat Model",
-      description: "Produce comprehensive STRIDE threat modeling diagrams and architecture specifications for an enterprise microservices banking portal.",
-      instructions: "Team leaders must submit both the architecture document and the infrastructure GitHub repo.",
-      submissionType: "BOTH",
-      deadline: new Date(now.getTime() + 10 * oneDay),
-      maxScore: 100,
-      peerReviewRequired: true,
-      allowResubmission: true,
-    },
-  });
-  console.log(`✅ Seeded Tasks: Individual Graded Lab, Active Lab with Pending Submission, and Capstone Milestone`);
+  for (const s of indSubDefs) {
+    const { key, ...data } = s;
+    const id = deterministicUuid(`submission:${key}`);
+    await prisma.submission.upsert({
+      where: { id },
+      update: data,
+      create: { id, ...data },
+    });
+  }
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // 8. GROUPS & PEER REVIEWS
-  // ───────────────────────────────────────────────────────────────────────────
-  const cyberGroup = await prisma.group.upsert({
-    where: { id: "demo-group-cyberdefenders" },
-    update: {},
+  // ── Groups & Group Submissions & Peer Reviews ───────────────────────────────
+  const alphaGroup = await prisma.group.upsert({
+    where: { id: deterministicUuid("group:cyber:alpha") },
+    update: { name: "CyberDefenders Squad Alpha" },
     create: {
-      id: "demo-group-cyberdefenders",
-      bootcampId: cyberBootcamp.id,
+      id: deterministicUuid("group:cyber:alpha"),
+      bootcampId: bootcamp.id,
       name: "CyberDefenders Squad Alpha",
     },
   });
 
-  const groupMembers = [
-    { user: students["abebe"], isLeader: true },
-    { user: students["selam"], isLeader: false },
-    { user: students["kidus"], isLeader: false },
-    { user: students["meron"], isLeader: false },
+  const phoenixGroup = await prisma.group.upsert({
+    where: { id: deterministicUuid("group:cyber:phoenix") },
+    update: { name: "RedTeam Phoenix" },
+    create: {
+      id: deterministicUuid("group:cyber:phoenix"),
+      bootcampId: bootcamp.id,
+      name: "RedTeam Phoenix",
+    },
+  });
+
+  const groupMemberDefs = [
+    { group: alphaGroup, groupKey: "alpha", userKey: "abebe", isLeader: true },
+    { group: alphaGroup, groupKey: "alpha", userKey: "selam", isLeader: false },
+    { group: phoenixGroup, groupKey: "phoenix", userKey: "kidus", isLeader: true },
+    { group: phoenixGroup, groupKey: "phoenix", userKey: "meron", isLeader: false },
   ];
 
-  for (const m of groupMembers) {
+  for (const m of groupMemberDefs) {
+    const userId = users[m.userKey].id;
     await prisma.groupMember.upsert({
-      where: { groupId_userId: { groupId: cyberGroup.id, userId: m.user.id } },
+      where: { groupId_userId: { groupId: m.group.id, userId } },
       update: { isLeader: m.isLeader },
       create: {
-        groupId: cyberGroup.id,
-        userId: m.user.id,
+        id: deterministicUuid(`group-member:cyber:${m.groupKey}:${m.userKey}`),
+        groupId: m.group.id,
+        userId,
         isLeader: m.isLeader,
       },
     });
   }
 
-  // Group Submission for Capstone Milestone 1
-  const groupSub = await prisma.submission.upsert({
-    where: { id: "demo-sub-cyber-group-m1" },
-    update: {},
+  const alphaSub = await prisma.submission.upsert({
+    where: { id: deterministicUuid("submission:cyber:capstone:alpha") },
+    update: { submittedAt: offsetDate(-1 * ONE_DAY) },
     create: {
-      id: "demo-sub-cyber-group-m1",
-      taskId: capstoneTask.id,
-      groupId: cyberGroup.id,
+      id: deterministicUuid("submission:cyber:capstone:alpha"),
+      taskId: capstoneM1.id,
+      groupId: alphaGroup.id,
       version: 1,
       fileUrl: "https://csec-astu.storage/capstone/cyberdefenders_threat_model.pdf",
       githubUrl: "https://github.com/csec-astu/cyberdefenders-banking-core",
       status: "SUBMITTED",
-      submittedAt: new Date(now.getTime() - 1 * oneDay),
+      submittedAt: offsetDate(-1 * ONE_DAY),
     },
   });
 
-  // Peer reviews between squad members
-  await prisma.peerReview.upsert({
-    where: {
-      submissionId_reviewerId_revieweeId: {
-        submissionId: groupSub.id,
-        reviewerId: students["selam"].id,
-        revieweeId: students["abebe"].id,
-      },
-    },
-    update: {},
+  const phoenixSub = await prisma.submission.upsert({
+    where: { id: deterministicUuid("submission:cyber:capstone:phoenix") },
+    update: { submittedAt: offsetDate(-2 * ONE_DAY) },
     create: {
-      submissionId: groupSub.id,
-      reviewerId: students["selam"].id,
-      revieweeId: students["abebe"].id,
+      id: deterministicUuid("submission:cyber:capstone:phoenix"),
+      taskId: capstoneM1.id,
+      groupId: phoenixGroup.id,
+      version: 1,
+      fileUrl: "https://csec-astu.storage/capstone/redteam_phoenix_architecture.pdf",
+      githubUrl: "https://github.com/csec-astu/phoenix-zero-trust",
+      status: "GRADED",
+      score: 89,
+      qualFlag: "EXCELLENT",
+      feedback: "Thorough STRIDE matrix and clean mTLS service mesh specification.",
+      submittedAt: offsetDate(-2 * ONE_DAY),
+      gradedAt: offsetDate(-12 * ONE_HOUR),
+      gradedBy: instructorId,
+    },
+  });
+
+  const peerReviewDefs = [
+    {
+      subId: alphaSub.id,
+      subKey: "alpha",
+      reviewerKey: "selam",
+      revieweeKey: "abebe",
       rating: 5,
       comment: "Abebe orchestrated the threat analysis meetings seamlessly and handled the DFD diagrams.",
     },
+    {
+      subId: alphaSub.id,
+      subKey: "alpha",
+      reviewerKey: "abebe",
+      revieweeKey: "selam",
+      rating: 5,
+      comment: "Exceptional STRIDE breakdown and detailed mitigation matrix.",
+    },
+    {
+      subId: phoenixSub.id,
+      subKey: "phoenix",
+      reviewerKey: "kidus",
+      revieweeKey: "meron",
+      rating: 4,
+      comment: "Strong IAM boundary modeling and key rotation diagram.",
+    },
+    {
+      subId: phoenixSub.id,
+      subKey: "phoenix",
+      reviewerKey: "meron",
+      revieweeKey: "kidus",
+      rating: 5,
+      comment: "Great leadership and infrastructure-as-code Terraform templates.",
+    },
+  ];
+
+  for (const pr of peerReviewDefs) {
+    const reviewerId = users[pr.reviewerKey].id;
+    const revieweeId = users[pr.revieweeKey].id;
+    await prisma.peerReview.upsert({
+      where: {
+        submissionId_reviewerId_revieweeId: {
+          submissionId: pr.subId,
+          reviewerId,
+          revieweeId,
+        },
+      },
+      update: { rating: pr.rating, comment: pr.comment },
+      create: {
+        id: deterministicUuid(`peer-review:cyber:${pr.subKey}:${pr.reviewerKey}->${pr.revieweeKey}`),
+        submissionId: pr.subId,
+        reviewerId,
+        revieweeId,
+        rating: pr.rating,
+        comment: pr.comment,
+      },
+    });
+  }
+
+  return { sessions, task1, task2, capstoneM1, alphaGroup, phoenixGroup };
+}
+
+async function seedAiBootcampOperations(bootcamps, users) {
+  const bootcamp = bootcamps["ai-2026"];
+  const instructorId = users["ai-inst"].id;
+
+  const s1 = await prisma.session.upsert({
+    where: { id: deterministicUuid("session:ai:s1") },
+    update: { startTime: dayAt(-7, 14, 0), endTime: dayAt(-7, 17, 0) },
+    create: {
+      id: deterministicUuid("session:ai:s1"),
+      bootcampId: bootcamp.id,
+      instructorId,
+      title: "Session 1: Transformer Architecture & Tokenization Internals",
+      description: "Self-attention math, positional embeddings, BPE tokenizers, and PyTorch profiling.",
+      location: "AI Research Lab 105",
+      startTime: dayAt(-7, 14, 0),
+      endTime: dayAt(-7, 17, 0),
+      status: "COMPLETED",
+    },
+  });
+
+  const s2 = await prisma.session.upsert({
+    where: { id: deterministicUuid("session:ai:s2") },
+    update: { startTime: offsetDate(-15 * ONE_MINUTE), endTime: offsetDate(105 * ONE_MINUTE), status: "APPROVED" },
+    create: {
+      id: deterministicUuid("session:ai:s2"),
+      bootcampId: bootcamp.id,
+      instructorId,
+      title: "Session 2: Production RAG Pipelines & Hybrid Vector Search",
+      description: "Dense/sparse retrieval, reranking, chunking strategies, and citation grounding.",
+      location: "AI Research Lab 105",
+      startTime: offsetDate(-15 * ONE_MINUTE),
+      endTime: offsetDate(105 * ONE_MINUTE),
+      status: "APPROVED",
+    },
+  });
+
+  await prisma.attendanceCode.upsert({
+    where: { sessionId: s2.id },
+    update: { code: "518304", windowMinutes: 60, openedAt: offsetDate(-15 * ONE_MINUTE), expiresAt: offsetDate(45 * ONE_MINUTE) },
+    create: {
+      id: deterministicUuid("att-code:ai:s2"),
+      sessionId: s2.id,
+      code: "518304",
+      windowMinutes: 60,
+      openedAt: offsetDate(-15 * ONE_MINUTE),
+      expiresAt: offsetDate(45 * ONE_MINUTE),
+    },
+  });
+
+  const s3 = await prisma.session.upsert({
+    where: { id: deterministicUuid("session:ai:s3") },
+    update: { startTime: dayAt(7, 14, 0), endTime: dayAt(7, 17, 0) },
+    create: {
+      id: deterministicUuid("session:ai:s3"),
+      bootcampId: bootcamp.id,
+      instructorId,
+      title: "Session 3: Agentic Tool Calling & Automated Eval Harnesses",
+      description: "Structured outputs, trajectory evals, and latency/cost optimization.",
+      location: "Room 208, Block 510",
+      startTime: dayAt(7, 14, 0),
+      endTime: dayAt(7, 17, 0),
+      status: "PENDING",
+    },
+  });
+
+  for (const [uKey, status] of [
+    ["hana", "PRESENT"],
+    ["solomon", "PRESENT"],
+    ["selam", "PRESENT"],
+    ["kidus", "LATE"],
+  ]) {
+    await prisma.attendanceRecord.upsert({
+      where: { sessionId_userId: { sessionId: s1.id, userId: users[uKey].id } },
+      update: { status },
+      create: {
+        id: deterministicUuid(`att:ai:s1:${uKey}`),
+        sessionId: s1.id,
+        userId: users[uKey].id,
+        status,
+        submittedAt: new Date(s1.startTime.getTime() + (status === "LATE" ? 28 : 6) * ONE_MINUTE),
+      },
+    });
+  }
+
+  await prisma.sessionFeedback.upsert({
+    where: { sessionId_userId: { sessionId: s1.id, userId: users["hana"].id } },
+    update: { rating: 5, comment: "Clear derivation of multi-head attention and KV caching." },
+    create: {
+      id: deterministicUuid("feedback:ai:s1:hana"),
+      sessionId: s1.id,
+      userId: users["hana"].id,
+      rating: 5,
+      comment: "Clear derivation of multi-head attention and KV caching.",
+    },
+  });
+
+  const aiLab1 = await prisma.task.upsert({
+    where: { id: deterministicUuid("task:ai:lab1") },
+    update: { deadline: offsetDate(-2 * ONE_DAY) },
+    create: {
+      id: deterministicUuid("task:ai:lab1"),
+      bootcampId: bootcamp.id,
+      type: "INDIVIDUAL",
+      title: "Lab 1: Build a Mini-GPT Tokenizer & Attention Block",
+      description: "Implement BPE tokenization and causal self-attention from scratch in PyTorch.",
+      instructions: "Submit your GitHub repo with unit tests passing.",
+      submissionType: "GITHUB_LINK",
+      deadline: offsetDate(-2 * ONE_DAY),
+      maxScore: 100,
+      allowLateSubmission: true,
+      latePenaltyPercent: 5,
+      allowResubmission: true,
+    },
+  });
+
+  const aiCapstone = await prisma.task.upsert({
+    where: { id: deterministicUuid("task:ai:capstone-m1") },
+    update: { deadline: offsetDate(14 * ONE_DAY) },
+    create: {
+      id: deterministicUuid("task:ai:capstone-m1"),
+      bootcampId: bootcamp.id,
+      type: "GROUP_MILESTONE",
+      milestoneNumber: 1,
+      title: "Capstone Milestone 1: ASTU Academic Assistant RAG Prototype",
+      description: "Index ASTU academic regulations and deliver a grounded Q&A API with eval metrics.",
+      instructions: "Submit system architecture PDF and GitHub repository.",
+      submissionType: "BOTH",
+      deadline: offsetDate(14 * ONE_DAY),
+      maxScore: 100,
+      peerReviewRequired: true,
+    },
+  });
+
+  await prisma.submission.upsert({
+    where: { id: deterministicUuid("submission:ai:lab1:hana:v1") },
+    update: {},
+    create: {
+      id: deterministicUuid("submission:ai:lab1:hana:v1"),
+      taskId: aiLab1.id,
+      userId: users["hana"].id,
+      version: 1,
+      githubUrl: "https://github.com/hana-girma/minigpt-pytorch",
+      status: "GRADED",
+      score: 95,
+      qualFlag: "EXCELLENT",
+      feedback: "Clean vectorized attention masks and thorough tokenizer edge-case tests.",
+      submittedAt: offsetDate(-3 * ONE_DAY),
+      gradedAt: offsetDate(-1 * ONE_DAY),
+      gradedBy: instructorId,
+    },
+  });
+
+  await prisma.submission.upsert({
+    where: { id: deterministicUuid("submission:ai:lab1:solomon:v1") },
+    update: {},
+    create: {
+      id: deterministicUuid("submission:ai:lab1:solomon:v1"),
+      taskId: aiLab1.id,
+      userId: users["solomon"].id,
+      version: 1,
+      githubUrl: "https://github.com/solomon-bekele/bpe-attention-lab",
+      status: "GRADED",
+      score: 84,
+      qualFlag: "SATISFACTORY",
+      feedback: "Solid attention block; add dropout regularization tests.",
+      submittedAt: offsetDate(-3 * ONE_DAY),
+      gradedAt: offsetDate(-1 * ONE_DAY),
+      gradedBy: instructorId,
+    },
+  });
+
+  const aiGroup = await prisma.group.upsert({
+    where: { id: deterministicUuid("group:ai:navigators") },
+    update: { name: "Neural Navigators" },
+    create: {
+      id: deterministicUuid("group:ai:navigators"),
+      bootcampId: bootcamp.id,
+      name: "Neural Navigators",
+    },
+  });
+
+  for (const [uKey, isLeader] of [
+    ["hana", true],
+    ["solomon", false],
+    ["selam", false],
+    ["kidus", false],
+  ]) {
+    await prisma.groupMember.upsert({
+      where: { groupId_userId: { groupId: aiGroup.id, userId: users[uKey].id } },
+      update: { isLeader },
+      create: {
+        id: deterministicUuid(`group-member:ai:navigators:${uKey}`),
+        groupId: aiGroup.id,
+        userId: users[uKey].id,
+        isLeader,
+      },
+    });
+  }
+
+  const aiGroupSub = await prisma.submission.upsert({
+    where: { id: deterministicUuid("submission:ai:capstone:navigators") },
+    update: {},
+    create: {
+      id: deterministicUuid("submission:ai:capstone:navigators"),
+      taskId: aiCapstone.id,
+      groupId: aiGroup.id,
+      version: 1,
+      fileUrl: "https://csec-astu.storage/capstone/neural_navigators_rag_spec.pdf",
+      githubUrl: "https://github.com/csec-astu/neural-navigators-rag",
+      status: "GRADED",
+      score: 91,
+      qualFlag: "EXCELLENT",
+      feedback: "High retrieval recall@5 and well-structured evaluation dataset.",
+      submittedAt: offsetDate(-1 * ONE_DAY),
+      gradedAt: offsetDate(-6 * ONE_HOUR),
+      gradedBy: instructorId,
+    },
   });
 
   await prisma.peerReview.upsert({
     where: {
       submissionId_reviewerId_revieweeId: {
-        submissionId: groupSub.id,
-        reviewerId: students["abebe"].id,
-        revieweeId: students["selam"].id,
+        submissionId: aiGroupSub.id,
+        reviewerId: users["solomon"].id,
+        revieweeId: users["hana"].id,
       },
     },
-    update: {},
+    update: { rating: 5 },
     create: {
-      submissionId: groupSub.id,
-      reviewerId: students["abebe"].id,
-      revieweeId: students["selam"].id,
+      id: deterministicUuid("peer-review:ai:navigators:solomon->hana"),
+      submissionId: aiGroupSub.id,
+      reviewerId: users["solomon"].id,
+      revieweeId: users["hana"].id,
       rating: 5,
-      comment: "Exceptional STRIDE breakdown and detailed mitigation matrix.",
+      comment: "Led the chunking pipeline and benchmark suite cleanly.",
     },
   });
-  console.log(`✅ Seeded Capstone Group "${cyberGroup.name}" with 4 Members, Submission, and Peer Reviews`);
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // 9. RESOURCES & LEARNING MATERIALS
-  // ───────────────────────────────────────────────────────────────────────────
-  const resourcesData = [
+  return { s1, s2, s3 };
+}
+
+async function seedCompletedCohortAndInduction(bootcamps, enrollments, users, divisions) {
+  const bootcamp = bootcamps["dev-2025"];
+  const instructorId = users["web-inst"].id;
+
+  // 2 APPROVED historical sessions so attendance signals match real computed scores
+  const s1 = await prisma.session.upsert({
+    where: { id: deterministicUuid("session:dev25:s1") },
+    update: {},
+    create: {
+      id: deterministicUuid("session:dev25:s1"),
+      bootcampId: bootcamp.id,
+      instructorId,
+      title: "Cohort 2025 Session 1: Relational Modeling & REST APIs",
+      description: "PostgreSQL schema design, migrations, and Express routing.",
+      location: "Lab 301",
+      startTime: dayAt(-110, 9, 0),
+      endTime: dayAt(-110, 12, 0),
+      status: "APPROVED",
+    },
+  });
+
+  const s2 = await prisma.session.upsert({
+    where: { id: deterministicUuid("session:dev25:s2") },
+    update: {},
+    create: {
+      id: deterministicUuid("session:dev25:s2"),
+      bootcampId: bootcamp.id,
+      instructorId,
+      title: "Cohort 2025 Session 2: React State & Production Deployment",
+      description: "Frontend state management, auth flows, and CI/CD.",
+      location: "Lab 301",
+      startTime: dayAt(-75, 9, 0),
+      endTime: dayAt(-75, 12, 0),
+      status: "APPROVED",
+    },
+  });
+
+  // Attendance: Selam 2/2 (100%), Abebe 2/2 (100%), Yared 1/2 (50%)
+  const att2025 = [
+    { s: s1, sKey: "s1", uKey: "selam", status: "PRESENT" },
+    { s: s2, sKey: "s2", uKey: "selam", status: "PRESENT" },
+    { s: s1, sKey: "s1", uKey: "abebe", status: "PRESENT" },
+    { s: s2, sKey: "s2", uKey: "abebe", status: "LATE" },
+    { s: s1, sKey: "s1", uKey: "yared", status: "PRESENT" },
+    { s: s2, sKey: "s2", uKey: "yared", status: "ABSENT" },
+  ];
+
+  for (const a of att2025) {
+    await prisma.attendanceRecord.upsert({
+      where: { sessionId_userId: { sessionId: a.s.id, userId: users[a.uKey].id } },
+      update: { status: a.status },
+      create: {
+        id: deterministicUuid(`att:dev25:${a.sKey}:${a.uKey}`),
+        sessionId: a.s.id,
+        userId: users[a.uKey].id,
+        status: a.status,
+        submittedAt: a.status === "ABSENT" ? null : a.s.startTime,
+      },
+    });
+  }
+
+  // Tasks: 2 Individual + 1 Group Milestone
+  const lab1 = await prisma.task.upsert({
+    where: { id: deterministicUuid("task:dev25:lab1") },
+    update: {},
+    create: {
+      id: deterministicUuid("task:dev25:lab1"),
+      bootcampId: bootcamp.id,
+      type: "INDIVIDUAL",
+      title: "2025 Lab 1: Express & Prisma REST Service",
+      description: "Build CRUD endpoints with validation and Prisma ORM.",
+      submissionType: "GITHUB_LINK",
+      deadline: dayAt(-95, 23, 59),
+      maxScore: 100,
+    },
+  });
+
+  const lab2 = await prisma.task.upsert({
+    where: { id: deterministicUuid("task:dev25:lab2") },
+    update: {},
+    create: {
+      id: deterministicUuid("task:dev25:lab2"),
+      bootcampId: bootcamp.id,
+      type: "INDIVIDUAL",
+      title: "2025 Lab 2: React Dashboard & Auth Integration",
+      description: "Implement JWT login/refresh flow and protected routes.",
+      submissionType: "GITHUB_LINK",
+      deadline: dayAt(-65, 23, 59),
+      maxScore: 100,
+    },
+  });
+
+  const milestone = await prisma.task.upsert({
+    where: { id: deterministicUuid("task:dev25:capstone") },
+    update: {},
+    create: {
+      id: deterministicUuid("task:dev25:capstone"),
+      bootcampId: bootcamp.id,
+      type: "GROUP_MILESTONE",
+      milestoneNumber: 1,
+      title: "2025 Final Capstone: Campus Event Portal",
+      description: "Fullstack production deployment with automated tests.",
+      submissionType: "BOTH",
+      deadline: dayAt(-35, 23, 59),
+      maxScore: 100,
+      peerReviewRequired: true,
+    },
+  });
+
+  // Individual Graded Submissions matching final weighted scores:
+  // Selam: avgInd=95, Milestone=88, Peer=5/5 (100%), Att=100% -> 20 + 38 + 26.4 + 10 = 94.4
+  // Abebe: avgInd=81, Milestone=88, Peer=4/5 (80%),  Att=100% -> 20 + 32.4 + 26.4 + 8 = 86.8
+  // Yared: avgInd=45, Milestone=88, Peer=2/5 (40%),  Att=50%  -> 10 + 18 + 26.4 + 4   = 58.4
+  const dev25Subs = [
+    { key: "dev25:l1:selam", taskId: lab1.id, userKey: "selam", score: 96, flag: "EXCELLENT" },
+    { key: "dev25:l2:selam", taskId: lab2.id, userKey: "selam", score: 94, flag: "EXCELLENT" },
+    { key: "dev25:l1:abebe", taskId: lab1.id, userKey: "abebe", score: 82, flag: "SATISFACTORY" },
+    { key: "dev25:l2:abebe", taskId: lab2.id, userKey: "abebe", score: 80, flag: "SATISFACTORY" },
+    { key: "dev25:l1:yared", taskId: lab1.id, userKey: "yared", score: 48, flag: "NEEDS_IMPROVEMENT" },
+    { key: "dev25:l2:yared", taskId: lab2.id, userKey: "yared", score: 42, flag: "NEEDS_IMPROVEMENT" },
+  ];
+
+  for (const s of dev25Subs) {
+    await prisma.submission.upsert({
+      where: { id: deterministicUuid(`submission:${s.key}`) },
+      update: { score: s.score, qualFlag: s.flag, status: "GRADED" },
+      create: {
+        id: deterministicUuid(`submission:${s.key}`),
+        taskId: s.taskId,
+        userId: users[s.userKey].id,
+        version: 1,
+        githubUrl: `https://github.com/csec-astu/${s.key.replace(/:/g, "-")}`,
+        status: "GRADED",
+        score: s.score,
+        qualFlag: s.flag,
+        feedback: `Cohort 2025 evaluation (${s.flag}).`,
+        submittedAt: dayAt(-66, 18, 0),
+        gradedAt: dayAt(-62, 12, 0),
+        gradedBy: instructorId,
+      },
+    });
+  }
+
+  const group25 = await prisma.group.upsert({
+    where: { id: deterministicUuid("group:dev25:builders") },
+    update: { name: "ASTU Builders 2025" },
+    create: {
+      id: deterministicUuid("group:dev25:builders"),
+      bootcampId: bootcamp.id,
+      name: "ASTU Builders 2025",
+    },
+  });
+
+  for (const [uKey, isLeader] of [
+    ["selam", true],
+    ["abebe", false],
+    ["yared", false],
+  ]) {
+    await prisma.groupMember.upsert({
+      where: { groupId_userId: { groupId: group25.id, userId: users[uKey].id } },
+      update: { isLeader },
+      create: {
+        id: deterministicUuid(`group-member:dev25:${uKey}`),
+        groupId: group25.id,
+        userId: users[uKey].id,
+        isLeader,
+      },
+    });
+  }
+
+  const group25Sub = await prisma.submission.upsert({
+    where: { id: deterministicUuid("submission:dev25:capstone") },
+    update: { score: 88, status: "GRADED" },
+    create: {
+      id: deterministicUuid("submission:dev25:capstone"),
+      taskId: milestone.id,
+      groupId: group25.id,
+      version: 1,
+      fileUrl: "https://csec-astu.storage/capstone/2025_campus_portal.pdf",
+      githubUrl: "https://github.com/csec-astu/2025-campus-portal",
+      status: "GRADED",
+      score: 88,
+      qualFlag: "EXCELLENT",
+      feedback: "Solid fullstack implementation and clean deployment.",
+      submittedAt: dayAt(-36, 20, 0),
+      gradedAt: dayAt(-32, 15, 0),
+      gradedBy: instructorId,
+    },
+  });
+
+  const dev25Reviews = [
+    { r: "abebe", e: "selam", rating: 5, comment: "Outstanding frontend & API leadership." },
+    { r: "selam", e: "abebe", rating: 4, comment: "Reliable backend implementation and PR reviews." },
+    { r: "selam", e: "yared", rating: 2, comment: "Missed several sprint check-ins and integration tasks." },
+  ];
+
+  for (const pr of dev25Reviews) {
+    await prisma.peerReview.upsert({
+      where: {
+        submissionId_reviewerId_revieweeId: {
+          submissionId: group25Sub.id,
+          reviewerId: users[pr.r].id,
+          revieweeId: users[pr.e].id,
+        },
+      },
+      update: { rating: pr.rating, comment: pr.comment },
+      create: {
+        id: deterministicUuid(`peer-review:dev25:${pr.r}->${pr.e}`),
+        submissionId: group25Sub.id,
+        reviewerId: users[pr.r].id,
+        revieweeId: users[pr.e].id,
+        rating: pr.rating,
+        comment: pr.comment,
+      },
+    });
+  }
+
+  // Induction Decisions aligned with computed weighted scores
+  const decisions = [
     {
-      id: "demo-res-linux-guide",
-      bootcampId: cyberBootcamp.id,
-      title: "CSEC Linux & Networking Survival Guide",
-      description: "Comprehensive cheat sheet covering terminal commands, iptables, routing, and packet manipulation.",
-      externalUrl: "https://github.com/csec-astu/linux-networking-guide",
-      downloadCount: 54,
-      uploadedById: instructors["cyber-inst"].id,
+      enrKey: "dev25:selam",
+      userKey: "selam",
+      decision: "INDUCTED",
+      score: 94.4,
+      note: "Outstanding technical mastery: 100% session attendance and capstone leadership.",
+      decidedByKey: "super-admin",
     },
     {
-      id: "demo-res-owasp-ref",
-      bootcampId: cyberBootcamp.id,
-      sessionId: session2.id,
-      title: "OWASP Top 10 Web Exploitation Reference Card",
-      description: "Quick reference card distributed for Session 2 labs.",
-      externalUrl: "https://owasp.org/www-project-top-ten/",
-      downloadCount: 39,
-      uploadedById: instructors["cyber-inst"].id,
+      enrKey: "dev25:abebe",
+      userKey: "abebe",
+      decision: "INDUCTED",
+      score: 86.8,
+      note: "Strong lab completion and consistent peer collaboration.",
+      decidedByKey: "dev-admin",
     },
     {
-      id: "demo-res-fullstack-arch",
-      bootcampId: webBootcamp.id,
-      title: "Fullstack System Architecture & REST Guidelines",
-      description: "Clean architecture blueprint for scalable Node.js & React services.",
-      externalUrl: "https://github.com/csec-astu/fullstack-curriculum-2026",
-      downloadCount: 78,
-      uploadedById: instructors["web-inst"].id,
+      enrKey: "dev25:yared",
+      userKey: "yared",
+      decision: "NOT_INDUCTED",
+      score: 58.4,
+      note: "Low attendance (50%) and individual lab scores below 75% induction threshold.",
+      decidedByKey: "dev-admin",
     },
   ];
 
-  for (const r of resourcesData) {
+  for (const d of decisions) {
+    const enrollment = enrollments[d.enrKey];
+    await prisma.inductionDecision.upsert({
+      where: { enrollmentId: enrollment.id },
+      update: {
+        decision: d.decision,
+        computedScoreAtDecision: d.score,
+        overrideNote: d.note,
+        decidedById: users[d.decidedByKey].id,
+        decidedAt: dayAt(-25, 16, 0),
+      },
+      create: {
+        id: deterministicUuid(`induction:${d.enrKey}`),
+        enrollmentId: enrollment.id,
+        decision: d.decision,
+        computedScoreAtDecision: d.score,
+        overrideNote: d.note,
+        decidedById: users[d.decidedByKey].id,
+        decidedAt: dayAt(-25, 16, 0),
+      },
+    });
+
+    if (d.decision === "INDUCTED") {
+      await ensureRoleAssignment(users[d.userKey].id, "STUDENT", "DIVISION", divisions["development"].id);
+    }
+  }
+
+  console.log("✅ Seeded operational data for Cyber 2026, AI 2026, and Completed Web 2025 (with InductionDecisions)");
+}
+
+async function seedOpenScreeningDraftPlannedItems(bootcamps, users) {
+  // Web 2026 (OPEN) planned sessions
+  await prisma.session.upsert({
+    where: { id: deterministicUuid("session:dev26:s1") },
+    update: { startTime: dayAt(12, 9, 0), endTime: dayAt(12, 12, 0) },
+    create: {
+      id: deterministicUuid("session:dev26:s1"),
+      bootcampId: bootcamps["dev-2026"].id,
+      instructorId: users["web-inst"].id,
+      title: "Kickoff: Modern PostgreSQL & Express Architecture",
+      description: "Onboarding workshop for admitted 2026 Fullstack Web cohort.",
+      location: "ICT Auditorium",
+      startTime: dayAt(12, 9, 0),
+      endTime: dayAt(12, 12, 0),
+      status: "APPROVED",
+    },
+  });
+
+  // CP 2026 (SCREENING) upcoming & pending sessions
+  await prisma.session.upsert({
+    where: { id: deterministicUuid("session:cp26:s1") },
+    update: { startTime: dayAt(15, 14, 0), endTime: dayAt(15, 17, 0) },
+    create: {
+      id: deterministicUuid("session:cp26:s1"),
+      bootcampId: bootcamps["cp-2026"].id,
+      instructorId: users["cp-inst"].id,
+      title: "Session 1: Graph Traversal, Shortest Paths & DSU",
+      description: "Core competitive programming patterns and complexity analysis.",
+      location: "Lab 204",
+      startTime: dayAt(15, 14, 0),
+      endTime: dayAt(15, 17, 0),
+      status: "APPROVED",
+    },
+  });
+
+  // AI Research (DRAFT) planned task
+  await prisma.task.upsert({
+    where: { id: deterministicUuid("task:ai-draft:lab1") },
+    update: { deadline: dayAt(60, 23, 59) },
+    create: {
+      id: deterministicUuid("task:ai-draft:lab1"),
+      bootcampId: bootcamps["ai-research-draft"].id,
+      type: "INDIVIDUAL",
+      title: "Draft Lab 1: ONNX Edge Quantization Benchmark",
+      description: "Compare FP32 vs INT8 inference latency on campus testbeds.",
+      submissionType: "GITHUB_LINK",
+      deadline: dayAt(60, 23, 59),
+      maxScore: 100,
+    },
+  });
+}
+
+async function seedResources(bootcamps, cyberOps, users) {
+  const resourceDefs = [
+    {
+      key: "cyber:linux-guide",
+      bootcampId: bootcamps["cyber-2026"].id,
+      sessionId: null,
+      title: "CSEC Linux & Networking Survival Guide",
+      description:
+        "Comprehensive cheat sheet covering terminal commands, iptables, routing, and packet manipulation.",
+      fileUrl: "https://csec-astu.storage/resources/linux_networking_guide.pdf",
+      externalUrl: "https://github.com/csec-astu/linux-networking-guide",
+      mimeType: "application/pdf",
+      downloadCount: 54,
+      uploadedById: users["cyber-inst"].id,
+    },
+    {
+      key: "cyber:owasp-ref",
+      bootcampId: bootcamps["cyber-2026"].id,
+      sessionId: cyberOps.sessions["cyber:s2"].id,
+      title: "OWASP Top 10 Web Exploitation Reference Card",
+      description: "Quick reference card distributed for Session 2 labs.",
+      fileUrl: null,
+      externalUrl: "https://owasp.org/www-project-top-ten/",
+      mimeType: null,
+      downloadCount: 39,
+      uploadedById: users["cyber-inst"].id,
+    },
+    {
+      key: "ai:rag-checklist",
+      bootcampId: bootcamps["ai-2026"].id,
+      sessionId: null,
+      title: "Production RAG Evaluation & Retrieval Checklist",
+      description: "Chunking, hybrid BM25+dense fusion, and faithfulness grading rubric.",
+      fileUrl: "https://csec-astu.storage/resources/rag_eval_checklist.pdf",
+      externalUrl: null,
+      mimeType: "application/pdf",
+      downloadCount: 41,
+      uploadedById: users["ai-inst"].id,
+    },
+    {
+      key: "dev26:fullstack-arch",
+      bootcampId: bootcamps["dev-2026"].id,
+      sessionId: null,
+      title: "Fullstack System Architecture & REST Guidelines",
+      description: "Clean architecture blueprint for scalable Node.js & React services.",
+      fileUrl: null,
+      externalUrl: "https://github.com/csec-astu/fullstack-curriculum-2026",
+      mimeType: null,
+      downloadCount: 78,
+      uploadedById: users["web-inst"].id,
+    },
+    {
+      key: "cp26:icpc-handbook",
+      bootcampId: bootcamps["cp-2026"].id,
+      sessionId: null,
+      title: "CSEC ICPC Algorithms & Templates Notebook",
+      description: "C++20 reference templates for graphs, segment trees, and number theory.",
+      fileUrl: "https://csec-astu.storage/resources/csec_icpc_notebook.pdf",
+      externalUrl: "https://github.com/csec-astu/icpc-templates",
+      mimeType: "application/pdf",
+      downloadCount: 63,
+      uploadedById: users["cp-inst"].id,
+    },
+    {
+      key: "cp25:archive-problems",
+      bootcampId: bootcamps["cp-2025"].id,
+      sessionId: null,
+      title: "2025 Qualifier Problem Set & Editorial Archive",
+      description: "Archived contest statements and reference solutions.",
+      fileUrl: "https://csec-astu.storage/resources/2025_qualifier_editorials.pdf",
+      externalUrl: null,
+      mimeType: "application/pdf",
+      downloadCount: 112,
+      uploadedById: users["cp-inst"].id,
+    },
+  ];
+
+  for (const r of resourceDefs) {
+    const { key, ...data } = r;
+    const id = deterministicUuid(`resource:${key}`);
     await prisma.resource.upsert({
-      where: { id: r.id },
-      update: {},
-      create: r,
+      where: { id },
+      update: data,
+      create: { id, ...data },
     });
   }
-  console.log(`✅ Seeded ${resourcesData.length} Educational Resources`);
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // 10. NOTIFICATIONS
-  // ───────────────────────────────────────────────────────────────────────────
-  const notificationsData = [
-    // Notification for Abebe (Student)
+  console.log(`✅ Seeded ${resourceDefs.length} Resources`);
+}
+
+async function seedNotificationsAndAuditLogs(bootcamps, cyberOps, users) {
+  const notifications = [
     {
-      userId: students["abebe"].id,
+      key: "notif:abebe:session2-inapp",
+      userId: users["abebe"].id,
       channel: "IN_APP",
       eventType: "SESSION_REMINDER",
       title: "Session 2 is Active: Web App Penetration Testing",
-      body: "Session 2 has started at ASTU Main Computer Lab B. Please check in with your instructor PIN.",
+      body: "Session 2 has started at ASTU Main Computer Lab B. Check in with PIN 749201.",
+      metadata: { bootcampId: bootcamps["cyber-2026"].id, sessionId: cyberOps.sessions["cyber:s2"].id },
       readAt: null,
     },
     {
-      userId: students["abebe"].id,
+      key: "notif:abebe:lab1-graded-inapp",
+      userId: users["abebe"].id,
       channel: "IN_APP",
       eventType: "TASK_GRADED",
       title: "Lab 1 Graded: Network Traffic Dissection",
-      body: "Your submission received a score of 86/100 (SATISFACTORY) from Instructor Yonas.",
-      readAt: new Date(now.getTime() - 5 * oneDay),
+      body: "Your submission received 86/100 (SATISFACTORY) from Instructor Yonas Kassa.",
+      metadata: { taskId: cyberOps.task1.id, score: 86 },
+      readAt: offsetDate(-5 * ONE_DAY),
     },
-    // Notification for Cyber Instructor
     {
-      userId: instructors["cyber-inst"].id,
+      key: "notif:meron:lab1-returned-tg",
+      userId: users["meron"].id,
+      channel: "TELEGRAM",
+      eventType: "SUBMISSION_RETURNED",
+      title: "Lab 1 Returned for Revision",
+      body: "Instructor Yonas returned your v1 submission: please attach the verified snort.rules file.",
+      metadata: { taskId: cyberOps.task1.id },
+      readAt: offsetDate(-5 * ONE_DAY),
+    },
+    {
+      key: "notif:cyber-inst:lab2-sub-inapp",
+      userId: users["cyber-inst"].id,
       channel: "IN_APP",
       eventType: "SUBMISSION_RECEIVED",
       title: "New Submission for Lab 2",
       body: "Selamawit Tadesse turned in her GitHub repository for Lab 2: Automated SQL Injection.",
+      metadata: { taskId: cyberOps.task2.id, studentId: users["selam"].id },
       readAt: null,
     },
-    // Notification for Cyber Division Admin
     {
-      userId: divAdmins["cybersecurity"].id,
+      key: "notif:cyber-admin:session4-pending-inapp",
+      userId: users["cyber-admin"].id,
       channel: "IN_APP",
       eventType: "SESSION_PROPOSAL_SUBMITTED",
       title: "Session Proposal Pending Review",
       body: "Instructor Yonas Kassa proposed 'Session 4: Malware Analysis Sandbox Engineering' for review.",
+      metadata: { sessionId: cyberOps.sessions["cyber:s4"].id },
+      readAt: null,
+    },
+    {
+      key: "notif:hana:ai-session2-tg",
+      userId: users["hana"].id,
+      channel: "TELEGRAM",
+      eventType: "SESSION_REMINDER",
+      title: "AI Session 2 Live Now (PIN: 518304)",
+      body: "Production RAG Pipelines & Hybrid Vector Search is live in AI Research Lab 105.",
+      metadata: { bootcampId: bootcamps["ai-2026"].id },
       readAt: null,
     },
   ];
 
-  for (const notif of notificationsData) {
-    await prisma.notification.create({
-      data: notif,
+  for (const n of notifications) {
+    const { key, ...data } = n;
+    const id = deterministicUuid(key);
+    await prisma.notification.upsert({
+      where: { id },
+      update: data,
+      create: { id, ...data },
     });
   }
-  console.log(`✅ Seeded ${notificationsData.length} In-App Notifications`);
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // 11. AUDIT LOGS
-  // ───────────────────────────────────────────────────────────────────────────
-  const auditLogsData = [
+  const auditLogs = [
     {
-      actorId: divAdmins["cybersecurity"].id,
+      key: "audit:cyber-s2-approved",
+      actorId: users["cyber-admin"].id,
       action: "SESSION_APPROVED",
       targetType: "SESSION",
-      targetId: session2.id,
-      metadata: { sessionTitle: session2.title, room: session2.location },
+      targetId: cyberOps.sessions["cyber:s2"].id,
+      metadata: {
+        sessionTitle: cyberOps.sessions["cyber:s2"].title,
+        room: cyberOps.sessions["cyber:s2"].location,
+      },
     },
     {
-      actorId: instructors["cyber-inst"].id,
+      key: "audit:cyber-s5-rejected",
+      actorId: users["cyber-admin"].id,
+      action: "SESSION_REJECTED",
+      targetType: "SESSION",
+      targetId: cyberOps.sessions["cyber:s5"].id,
+      metadata: {
+        reason: cyberOps.sessions["cyber:s5"].rejectionNote,
+      },
+    },
+    {
+      key: "audit:cyber-s1-att-override",
+      actorId: users["cyber-inst"].id,
       action: "ATTENDANCE_OVERRIDE",
       targetType: "ATTENDANCE_RECORD",
-      targetId: session1.id,
-      metadata: { student: "Kidus Yohannes", note: "Excused 5 minutes due to campus shuttle delay" },
+      targetId: cyberOps.sessions["cyber:s1"].id,
+      metadata: {
+        student: "Meron Hailu",
+        status: "EXCUSED",
+        note: "Represented ASTU at national robotics qualifiers.",
+      },
     },
     {
-      actorId: superAdmin.id,
+      key: "audit:dev25-induction",
+      actorId: users["super-admin"].id,
       action: "INDUCTION_DECISION_FINALIZED",
       targetType: "BOOTCAMP",
-      targetId: completedBootcamp.id,
+      targetId: bootcamps["dev-2025"].id,
       metadata: { inductedCount: 2, totalCandidates: 3 },
+    },
+    {
+      key: "audit:cyber-dropped",
+      actorId: users["cyber-admin"].id,
+      action: "ENROLLMENT_STATUS_UPDATED",
+      targetType: "ENROLLMENT",
+      targetId: deterministicUuid("enrollment:cyber26:bereket"),
+      metadata: { student: "Bereket Tsegaye", status: "DROPPED" },
     },
   ];
 
-  for (const log of auditLogsData) {
-    await prisma.auditLog.create({
-      data: log,
+  for (const log of auditLogs) {
+    const { key, ...data } = log;
+    const id = deterministicUuid(key);
+    await prisma.auditLog.upsert({
+      where: { id },
+      update: data,
+      create: { id, ...data },
     });
   }
-  console.log(`✅ Seeded ${auditLogsData.length} Administrative Audit Logs`);
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // SUMMARY REPORT
-  // ───────────────────────────────────────────────────────────────────────────
+  console.log(`✅ Seeded ${notifications.length} Notifications (IN_APP + TELEGRAM) & ${auditLogs.length} AuditLogs`);
+}
+
+function printSummary() {
   console.log("\n========================================================");
-  console.log("🎉 SEEDING COMPLETE! ROLE TEST CREDENTIALS:");
+  console.log("🎉 SEEDING COMPLETE! DEMO CREDENTIALS:");
   console.log("========================================================");
-  console.log("👑 1. SUPER ADMIN (Global control, full reports & logs)");
-  console.log("   Email:    tinsae.melkamu.tk@gmail.com");
-  console.log("   Password: Admin123!\n");
-
-  console.log("🏢 2. DIVISION ADMINS (Division scope management & approvals)");
-  console.log("   Dev Div:   dev.admin@csec.astu.edu.et     (Pass: Admin123!)");
-  console.log("   Cyber Div: cyber.admin@csec.astu.edu.et   (Pass: Admin123!)");
-  console.log("   CP Div:    cp.admin@csec.astu.edu.et      (Pass: Admin123!)");
-  console.log("   AI Div:    ai.admin@csec.astu.edu.et      (Pass: Admin123!)\n");
-
-  console.log("👨‍🏫 3. INSTRUCTORS (Sessions, live PIN generation, grading)");
-  console.log("   Cyber Lead: cyber.instructor@csec.astu.edu.et (Pass: Password123!)");
-  console.log("   Web Lead:   instructor@csec.astu.edu.et       (Pass: Password123!)");
-  console.log("   CP Coach:   cp.instructor@csec.astu.edu.et    (Pass: Password123!)\n");
-
-  console.log("🎓 4. STUDENTS (Enrolled, attendance PIN check-in, deliverables, groups)");
-  console.log("   Abebe:      student@csec.astu.edu.et       (Pass: Password123!) [Active in Cyber & Web, Squad Leader]");
-  console.log("   Selamawit:  selam.student@csec.astu.edu.et (Pass: Password123!) [Top rank, Inducted 2025, Active 2026]");
-  console.log("   Kidus:      kidus.student@csec.astu.edu.et (Pass: Password123!) [Active in Cyber]");
-  console.log("   Meron:      meron.student@csec.astu.edu.et (Pass: Password123!) [Active in Cyber]");
-  console.log("   Yared:      yared.student@csec.astu.edu.et (Pass: Password123!) [Cohort 2025 Not-Inducted example]\n");
-
-  console.log("👤 5. GUESTS / APPLICANTS (Public catalog & application flow)");
-  console.log("   Pending:    applicant@csec.astu.edu.et          (Pass: Password123!)");
-  console.log("   Rejected:   rejected.applicant@csec.astu.edu.et (Pass: Password123!)");
-  console.log("   New Guest:  new.guest@csec.astu.edu.et          (Pass: Password123!)\n");
-
-  console.log("🔑 LIVE ATTENDANCE PIN DEMO:");
-  console.log("   Bootcamp: Cybersecurity & Defense Bootcamp 2026 (ACTIVE)");
-  console.log("   Session:  Session 2: Web App Penetration Testing");
-  console.log("   Active PIN Code: 749201");
-  console.log("   Test Flow: Login as student@csec.astu.edu.et -> Go to Sessions -> Check-in with 749201!");
+  console.log("👑 SUPER ADMIN (Admin123!):");
+  console.log("   tinsae.melkamu.tk@gmail.com");
+  console.log("🏢 DIVISION ADMINS (Admin123!):");
+  console.log("   dev.admin@csec.astu.edu.et   | cyber.admin@csec.astu.edu.et");
+  console.log("   cp.admin@csec.astu.edu.et    | ai.admin@csec.astu.edu.et");
+  console.log("👨‍🏫 INSTRUCTORS (Password123!):");
+  console.log("   instructor@csec.astu.edu.et       (Dev)");
+  console.log("   cyber.instructor@csec.astu.edu.et (Cyber)");
+  console.log("   cp.instructor@csec.astu.edu.et    (CP)");
+  console.log("   ai.instructor@csec.astu.edu.et    (AI)");
+  console.log("🎓 STUDENTS (Password123!):");
+  console.log("   student@csec.astu.edu.et         (Abebe - Cyber/Web/2025 Inducted)");
+  console.log("   selam.student@csec.astu.edu.et   (Selamawit - Cyber/AI/2025 Inducted)");
+  console.log("   kidus.student@csec.astu.edu.et   (Kidus - Cyber/AI)");
+  console.log("   meron.student@csec.astu.edu.et   (Meron - Cyber v2 resubmission)");
+  console.log("   hana.student@csec.astu.edu.et    (Hana - AI Squad Leader)");
+  console.log("   solomon.student@csec.astu.edu.et (Solomon - AI)");
+  console.log("   bereket.student@csec.astu.edu.et (Bereket - Cyber DROPPED / CP APPLICANT)");
+  console.log("   yared.student@csec.astu.edu.et   (Yared - 2025 NOT_INDUCTED)");
+  console.log("👤 GUESTS / APPLICANTS (Password123!):");
+  console.log("   applicant@csec.astu.edu.et          (Chaltu - APPLICANT)");
+  console.log("   rejected.applicant@csec.astu.edu.et (Dawit - APPLICANT_REJECTED)");
+  console.log("   new.guest@csec.astu.edu.et          (Helen - Fresh Guest)");
+  console.log("🔑 LIVE ATTENDANCE PINS:");
+  console.log("   Cyber Session 2: 749201  |  AI Session 2: 518304");
   console.log("========================================================\n");
+}
+
+async function main() {
+  const shouldReset = process.argv.includes("--reset");
+  console.log("🌱 ========================================================");
+  console.log(`🌱 CSEC-ASTU BMS Seeding (${shouldReset ? "RESET + SEED" : "IDEMPOTENT UPSERT"})`);
+  console.log("🌱 ========================================================\n");
+
+  if (shouldReset) {
+    await resetDatabase();
+  }
+
+  const divisions = await seedDivisions();
+  const users = await seedUsers(divisions);
+  const bootcamps = await seedBootcamps(divisions, users);
+  const enrollments = await seedEnrollments(bootcamps, users);
+  const cyberOps = await seedCyberBootcampOperations(bootcamps, users);
+  await seedAiBootcampOperations(bootcamps, users);
+  await seedCompletedCohortAndInduction(bootcamps, enrollments, users, divisions);
+  await seedOpenScreeningDraftPlannedItems(bootcamps, users);
+  await seedResources(bootcamps, cyberOps, users);
+  await seedNotificationsAndAuditLogs(bootcamps, cyberOps, users);
+
+  printSummary();
 }
 
 main()
