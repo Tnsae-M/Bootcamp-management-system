@@ -1,7 +1,9 @@
 import "dotenv/config";
 import crypto from "node:crypto";
 import bcrypt from "bcrypt";
-import prisma from "../src/config/prisma.js";
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient({ log: ["error", "warn"] });
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
