@@ -17,25 +17,25 @@ function EmptyState({ icon, title, description, action, className }: EmptyStateP
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center gap-3 py-16 text-center',
+        'flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--card)]/60 px-6 py-12 text-center',
         className
       )}
     >
       {icon && (
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--muted)] text-[var(--muted-foreground)]">
+        <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-[var(--surface-alt)] text-[var(--muted-foreground)]">
           {icon}
         </div>
       )}
-      <div className="space-y-1">
+      <div className="space-y-1 max-w-sm">
         <h3 className="text-base font-semibold text-[var(--foreground)]">
           {title}
         </h3>
         {description && (
-          <p className="text-sm text-[var(--muted-foreground)]">{description}</p>
+          <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">{description}</p>
         )}
       </div>
       {action && (
-        <Button onClick={action.onClick} className="mt-2">
+        <Button size="sm" onClick={action.onClick} className="mt-1">
           {action.label}
         </Button>
       )}
@@ -44,4 +44,3 @@ function EmptyState({ icon, title, description, action, className }: EmptyStateP
 }
 
 export { EmptyState };
-

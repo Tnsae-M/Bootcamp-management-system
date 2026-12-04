@@ -20,13 +20,13 @@ function PageHeader({
   return (
     <div
       className={cn(
-        'flex flex-col gap-1 pb-6 sm:flex-row sm:items-start sm:justify-between',
+        'flex flex-col gap-3 pb-2 sm:flex-row sm:items-center sm:justify-between',
         className
       )}
     >
       <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
             {title}
           </h1>
           {badge && (
@@ -36,7 +36,7 @@ function PageHeader({
           )}
         </div>
         {description && (
-          <p className="text-sm text-[var(--muted-foreground)]">
+          <p className="text-sm text-[var(--muted-foreground)] max-w-2xl leading-relaxed">
             {description}
           </p>
         )}
@@ -47,4 +47,3 @@ function PageHeader({
 }
 
 export { PageHeader };
-

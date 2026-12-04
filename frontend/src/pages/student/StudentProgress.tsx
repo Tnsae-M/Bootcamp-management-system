@@ -147,7 +147,7 @@ export default function StudentProgress() {
                       Aggregate Index
                     </div>
                   </div>
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)]">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] animate-bms-float">
                     <Award className="h-6 w-6" />
                   </div>
                 </div>

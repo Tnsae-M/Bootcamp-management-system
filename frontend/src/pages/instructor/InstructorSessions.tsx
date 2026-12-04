@@ -381,7 +381,7 @@ export default function InstructorSessions() {
             <p className="text-xs uppercase tracking-wider font-semibold text-[var(--muted-foreground)]">
               Direct Students to Enter This PIN
             </p>
-            <div className="mx-auto inline-flex items-center justify-center rounded-2xl border-2 border-[var(--primary)] bg-[var(--accent)] px-8 py-5">
+            <div className="mx-auto inline-flex items-center justify-center rounded-2xl border-2 border-[var(--primary)] bg-[var(--accent)] px-8 py-5 animate-bms-float">
               <span className="font-mono text-4xl sm:text-5xl font-extrabold tracking-widest text-[var(--primary)] select-all">
                 {activePinData?.code}
               </span>

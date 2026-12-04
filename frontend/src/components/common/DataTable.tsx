@@ -47,9 +47,9 @@ function DataTable<T extends Record<string, unknown>>({
   const skeletonRows = 5;
 
   return (
-    <div className={cn('w-full overflow-auto rounded-lg border border-[var(--border)]', className)}>
+    <div className={cn('w-full overflow-auto rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-soft)]', className)}>
       <table className="w-full text-sm">
-        <thead className="border-b border-[var(--border)] bg-[var(--muted)]">
+        <thead className="border-b border-[var(--border)] bg-[var(--surface-alt)]/70">
           <tr>
             {columns.map((col, i) => (
               <th
@@ -82,6 +82,7 @@ function DataTable<T extends Record<string, unknown>>({
                   icon={<FileSearch className="h-8 w-8" />}
                   title={emptyTitle}
                   description={emptyDescription}
+                  className="border-0 rounded-none bg-transparent"
                 />
               </td>
             </tr>
@@ -93,8 +94,8 @@ function DataTable<T extends Record<string, unknown>>({
                   key={key}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
                   className={cn(
-                    'transition-colors',
-                    onRowClick && 'cursor-pointer hover:bg-[var(--accent)]',
+                    'transition-colors duration-200',
+                    onRowClick && 'cursor-pointer hover:bg-[var(--accent)]/60',
                     rowClassName ? rowClassName(row, ri) : ''
                   )}
                 >

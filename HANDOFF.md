@@ -1,8 +1,8 @@
 # CSEC-ASTU Bootcamp Management System (BMS) — Agent Handoff Document
 
-**Generated:** 2026-12-03  
+**Generated:** 2026-12-04  
 **Project Workspace:** `c:/web_dev_files/Bootcamp-management-system`  
-**Current State:** Backend 100% migrated to PostgreSQL & Prisma with legacy Mongoose completely removed (all 16 `*.model.js` files deleted); backend test suite 100% green (120/120 across 19 suites) and frontend unit tests green (18/18 across 4 suites). **Priority 1 (ADR-0015 & ADR-0016 API contract remediation), ADR-0012 Security/Auth Audit, ADR-0017 Scoped Role Assignment & Instructor Visibility, and all high-priority `docs/issues.md` functional/UI fixes are complete:** `tsc --noEmit` passes with **0 errors**, `vite build` succeeds cleanly, access tokens are stored strictly in memory (never `localStorage`), startup auth uses `GET /api/auth/session` with zero `401` console noise, `DashboardLayout` clears the navbar, `Toaster` auto-dismisses without a close button, Super Admin role assignments persist `UserRoleAssignment` scopes, instructor views are scoped to assigned bootcamps, `GuestProfile` supports per-field inline editing, `StudentBootcamps` links to session-scoped PIN entry in `StudentSessions`, and `AdminDivisions` / `AdminBootcamps` expose detail/edit/archive actions. Remaining open items: End-to-End interactive verification, Backend TypeScript migration (ADR-0014), optional Phase 2–3 UI/UX polish, and deployment prep.
+**Current State:** Backend 100% migrated to PostgreSQL & Prisma with legacy Mongoose completely removed (all 16 `*.model.js` files deleted); backend test suite 100% green (120/120 across 19 suites) and frontend unit tests green (18/18 across 4 suites). **Priority 1 (ADR-0015 & ADR-0016 API contract remediation), ADR-0012 Security/Auth Audit, ADR-0017 Scoped Role Assignment & Instructor Visibility, all high-priority `docs/issues.md` fixes, and Phase 1–4 Livery UI/UX Polish (`docs/ui-ux-improvement-plan.md`) are complete:** `tsc --noEmit` passes with **0 errors**, `vite build` succeeds cleanly, access tokens are stored strictly in memory, startup auth uses `GET /api/auth/session` with zero `401` console noise, and all Tier 1 & Tier 2 UI primitives (`Card`, `Button`, `Input`, `Textarea`, `Modal`, `Badge`, `EmptyState`, `StatusBadge`, `StatGrid`, `PageHeader`, `DataTable`, `DashboardLayout`) are upgraded with untinted shadows, standardized radii, and dark-mode-safe semantic tints. Remaining open items: End-to-End interactive verification, Backend TypeScript migration (ADR-0014), optional Phase 5 voice/microcopy polish, and deployment prep.
 
 ---
 
@@ -211,6 +211,10 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
     - **Guest Profile Self-Edit (`0d8060f`):** Added `updateMyProfile` (`PUT`/`PATCH /api/auth/me`) in `auth.service.js`, `auth.controller.js`, and `auth.routes.js`, wired `updateProfile` in `auth.service.ts` and `authSlice.ts`, and replaced the password change card in `GuestProfile.tsx` with per-field inline edit icons (`fullName`, `email`, `universityId`, `department`, `telegramUsername`). Added `backend/tests/auth.profile.test.js` (3 tests).
     - **Student Bootcamps ↔ Sessions & Session-Scoped PIN (`6d70525`):** Added `"Open Cohort Sessions"` linking from `StudentBootcamps.tsx` to `/dashboard/student/sessions?bootcampId=...`, added bootcamp filtering, a target session selector in the Attendance PIN card, and per-session `"Check In"` buttons in `StudentSessions.tsx`, enforced required `sessionId` in `attendance.service.ts` / `attendanceSlice.ts` / `attendance.service.js`, and added `bootcamp` metadata to `types/session.ts`.
     - **Admin Division & Bootcamp Actions (`ba53c71`):** Added `PUT`/`DELETE /api/bootcamps/:id` (`bootcamp.service.js`, `bootcamp.controller.js`, `bootcamp.route.js`), 404 guard in `division.service.js` `deleteDivision`, `updateDivision`/`deleteDivision` in `divisions.service.ts`, `updateBootcamp`/`deleteBootcamp` in `bootcamps.service.ts`, and Details/Edit/Archive(or Delete) modals and actions on `AdminDivisions.tsx` and `AdminBootcamps.tsx` cards.
+15. **Livery-Adapted UI/UX Polish — Phases 1–4 (2026-12-04):**
+    - **Design Tokens & Motion (`index.css`):** Added `--surface`, `--surface-alt`, `--primary-hover`, `--border-subtle`, untinted `--shadow-soft`/`--shadow-card`/`--shadow-floating` tokens, balanced heading/paragraph wrapping, custom dark scrollbars, `animate-bms-float`, and `prefers-reduced-motion` support.
+    - **Tier 1 Primitives:** Redesigned `card.tsx` (`rounded-2xl`, untinted shadows, smooth hover elevation, cleaner header/content rhythm), `button.tsx` (`rounded-lg`, `primary-hover`, subtle press feedback), `input.tsx` & `textarea.tsx` (`rounded-lg`, `h-10`, clean focus ring), `modal.tsx` (`rounded-2xl`, `max-h-[90vh]`, floating shadow), `badge.tsx` (4px compact pills with dark-mode-compatible translucent semantic tints), and `empty-state.tsx` (dashed card container).
+    - **Tier 2 & Layout:** Updated `StatusBadge.tsx` (matching Lucide micro-icons and `RETURNED`/`ADMIN` mappings), `StatGrid.tsx` (clean `p-5` KPI cards matching `docs/images/ui ux inspiration dashboard.png`), `PageHeader.tsx`, `DataTable.tsx`, `DashboardLayout.tsx` (`max-w-[1340px]` centered container), `Sidebar.tsx`, plus `animate-bms-float` on live PIN modal (`InstructorSessions.tsx`) and induction index badge (`StudentProgress.tsx`).
 
 ---
 
@@ -225,8 +229,8 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
    - Replace inline JSDoc type comments with proper TypeScript interfaces/types; leverage Prisma-generated types (`import type { User, Bootcamp, … } from '@prisma/client'`) as the canonical entity shapes across all service and controller layers.
    - Update `package.json` scripts: `"dev": "tsx watch src/server.ts"`, `"build": "tsc"`, `"start": "node dist/server.js"`.
    - Ensure all 120 backend tests continue to pass under Vitest with TypeScript source.
-3. **Remaining UI/UX Polish (`docs/ui-ux-improvement-plan.md`):**
-   - Optional Phase 2–3 visual polish across `Card` (`card.tsx` still uses `rounded-xl`), `Input`, `Modal`, `StatusBadge`, and `PageHeader` components against `docs/image`.
+3. **Optional Phase 5 Voice & Microcopy Polish (`docs/ui-ux-improvement-plan.md`):**
+   - Tighten remaining modal subtitles, empty-state copy, and button labels to sentence-case ~10-word microcopy across pages.
 4. **Deployment Preparation:**
    - Dockerfile creation/review, production environment variable validation, and CI/CD check scripts.
 

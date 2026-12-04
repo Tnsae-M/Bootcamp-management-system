@@ -32,10 +32,10 @@ function NavItemRow({
       onClick={onClick}
       className={({ isActive }) =>
         cn(
-          'group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+          'group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200',
           isActive
-            ? 'bg-[var(--primary)] text-[var(--primary-foreground)]'
-            : 'text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)]',
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] shadow-xs'
+            : 'text-[var(--muted-foreground)] hover:bg-[var(--surface-alt)] hover:text-[var(--foreground)]',
           collapsed && 'justify-center px-2'
         )
       }
