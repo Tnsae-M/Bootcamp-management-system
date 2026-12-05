@@ -15,12 +15,13 @@ export const getLeaderboard = async (req, res, next) => {
 export const recordDecision = async (req, res, next) => {
   try {
     const adminId = req.user.id || req.user.userId;
-    const { enrollmentId, decision, overrideNote } = req.body;
+    const { enrollmentId, decision, overrideNote, note } = req.body;
+    const effectiveNote = overrideNote ?? note;
     const result = await inductionService.recordDecisionAction({
       enrollmentId,
       decision,
       adminId,
-      overrideNote,
+      overrideNote: effectiveNote,
     });
     return res.status(200).json({
       success: true,

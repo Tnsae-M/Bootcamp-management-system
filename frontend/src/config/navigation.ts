@@ -11,7 +11,7 @@ import {
   UserCheck,
   Group,
   Library,
-  GraduationCap,
+  Award,
   ListChecks,
   TrendingUp,
   Briefcase,
@@ -56,6 +56,7 @@ const superAdminNav: NavSection[] = [
       { label: 'Sessions',       to: '/dashboard/admin/sessions',     icon: CalendarDays },
       { label: 'Users',          to: '/dashboard/admin/users',        icon: Users },
       { label: 'Enrollments',    to: '/dashboard/admin/enrollments',  icon: ClipboardList },
+      { label: 'Induction',      to: '/dashboard/admin/induction',    icon: Award },
     ],
   },
   {
@@ -89,6 +90,7 @@ const divisionAdminNav: NavSection[] = [
       { label: 'Sessions',       to: '/dashboard/admin/sessions',     icon: CalendarDays },
       { label: 'Users',          to: '/dashboard/admin/users',        icon: Users },
       { label: 'Enrollments',    to: '/dashboard/admin/enrollments',  icon: ClipboardList },
+      { label: 'Induction',      to: '/dashboard/admin/induction',    icon: Award },
     ],
   },
   {

@@ -23,12 +23,13 @@ import type { Bootcamp, Enrollment, Session, Task } from '@/types';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { AdminSessionList } from '@/components/admin/AdminSessionList';
+import { AdminInductionPanel } from '@/components/admin/AdminInductionPanel';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 
-type DetailTab = 'sessions' | 'enrollments' | 'tasks';
+type DetailTab = 'sessions' | 'enrollments' | 'tasks' | 'induction';
 
 export default function AdminBootcampDetail() {
   const { bootcampId } = useParams<{ bootcampId: string }>();
@@ -203,6 +204,17 @@ export default function AdminBootcampDetail() {
               <CheckSquare className="mr-1.5 h-3.5 w-3.5" />
               Tasks ({tasks.length})
             </Button>
+            <Button
+              variant={activeTab === 'induction' ? 'default' : 'ghost'}
+              size="sm"
+              role="tab"
+              aria-selected={activeTab === 'induction'}
+              onClick={() => setActiveTab('induction')}
+              className="h-8 text-xs"
+            >
+              <Award className="mr-1.5 h-3.5 w-3.5" />
+              Induction
+            </Button>
           </div>
 
           {/* Sessions Tab */}
@@ -375,6 +387,9 @@ export default function AdminBootcampDetail() {
               </div>
             )
           )}
+
+          {/* Induction Tab */}
+          {activeTab === 'induction' && <AdminInductionPanel bootcamp={bootcamp} />}
         </>
       )}
     </div>

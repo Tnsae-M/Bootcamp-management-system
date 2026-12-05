@@ -1,6 +1,13 @@
 import * as userService from "./user.service.js";
 
-const VALID_ROLES = ["SUPER_ADMIN", "DIVISION_ADMIN", "INSTRUCTOR", "STUDENT", "GUEST"];
+const VALID_ROLES = [
+  "SUPER_ADMIN",
+  "DIVISION_ADMIN",
+  "DIVISION_MEMBER",
+  "INSTRUCTOR",
+  "STUDENT",
+  "GUEST",
+];
 const VALID_SCOPES = ["GLOBAL", "DIVISION", "BOOTCAMP"];
 
 export const normalizeRole = (roleInput) => {
@@ -10,6 +17,9 @@ export const normalizeRole = (roleInput) => {
   }
   if (r === "ADMIN" || r === "DIVISION ADMIN" || r === "DIVISION_ADMIN" || r === "DIVISION-ADMIN") {
     return "DIVISION_ADMIN";
+  }
+  if (r === "DIVISION MEMBER" || r === "DIVISION_MEMBER" || r === "DIVISION-MEMBER") {
+    return "DIVISION_MEMBER";
   }
   return VALID_ROLES.includes(r) ? r : null;
 };
@@ -45,15 +55,15 @@ export const normalizeRoleAssignments = (assignmentsInput) => {
     if (role === "SUPER_ADMIN" || role === "GUEST") {
       scopeType = "GLOBAL";
       scopeId = null;
-    } else if (role === "DIVISION_ADMIN") {
+    } else if (role === "DIVISION_ADMIN" || role === "DIVISION_MEMBER") {
       if (scopeType && scopeType !== "DIVISION") {
-        const err = new Error("DIVISION_ADMIN must use DIVISION scope");
+        const err = new Error(`${role} must use DIVISION scope`);
         err.statusCode = 400;
         throw err;
       }
       scopeType = "DIVISION";
       if (!scopeId) {
-        const err = new Error("DIVISION_ADMIN requires a target division (scopeId)");
+        const err = new Error(`${role} requires a target division (scopeId)`);
         err.statusCode = 400;
         throw err;
       }

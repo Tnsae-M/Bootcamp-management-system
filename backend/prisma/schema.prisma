@@ -15,6 +15,7 @@ datasource db {
 enum Role {
   SUPER_ADMIN
   DIVISION_ADMIN
+  DIVISION_MEMBER
   INSTRUCTOR
   STUDENT
   GUEST

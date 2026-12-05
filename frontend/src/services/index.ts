@@ -91,14 +91,55 @@ export const auditService = {
   },
 };
 
+export type InductionDecisionValue = 'INDUCTED' | 'NOT_INDUCTED';
+
+export interface InductionDecisionRecord {
+  id: string;
+  enrollmentId: string;
+  decision: InductionDecisionValue | string;
+  computedScoreAtDecision: number;
+  overrideNote?: string | null;
+  decidedById?: string;
+  decidedAt?: string;
+}
+
+export interface InductionLeaderboardSignals {
+  attendanceRate: number;
+  avgIndividualScore: number;
+  avgMilestoneScore: number;
+  avgPeerReviewScore: number;
+}
+
+export interface InductionLeaderboardEntry {
+  enrollmentId: string;
+  userId: string;
+  fullName: string;
+  currentStatus: string;
+  inductionDecision: InductionDecisionRecord | null;
+  computedScore: number;
+  rank: number;
+  recommendation?: 'RECOMMENDED_PASS' | 'RECOMMENDED_FAIL' | string;
+  signals: InductionLeaderboardSignals;
+}
+
+export interface RecordInductionDecisionPayload {
+  enrollmentId: string;
+  decision: InductionDecisionValue;
+  overrideNote?: string;
+}
+
 export const inductionService = {
-  getLeaderboard: async (bootcampId: string): Promise<any[]> => {
+  getLeaderboard: async (bootcampId: string): Promise<InductionLeaderboardEntry[]> => {
     const res: any = await apiClient.get(`/induction/leaderboard/${bootcampId}`);
     const data = res.data ?? res;
     return Array.isArray(data) ? data : data?.leaderboard || [];
   },
 
-  recordDecision: async (payload: { enrollmentId: string; decision: string; note?: string }): Promise<any> => {
-    return apiClient.post('/induction/decide', payload);
+  recordDecision: async (payload: RecordInductionDecisionPayload): Promise<any> => {
+    return apiClient.post('/induction/decide', {
+      enrollmentId: payload.enrollmentId,
+      decision: payload.decision,
+      overrideNote: payload.overrideNote,
+    });
   },
 };

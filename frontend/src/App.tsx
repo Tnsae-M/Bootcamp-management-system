@@ -25,6 +25,7 @@ const AdminBootcampDetail = lazy(() => import('./pages/admin/AdminBootcampDetail
 const AdminSessions       = lazy(() => import('./pages/admin/AdminSessions'));
 const AdminUsers        = lazy(() => import('./pages/admin/AdminUsers'));
 const AdminEnrollments  = lazy(() => import('./pages/admin/AdminEnrollments'));
+const AdminInduction    = lazy(() => import('./pages/admin/AdminInduction'));
 const AdminReports      = lazy(() => import('./pages/admin/AdminReports'));
 const AdminAuditLog     = lazy(() => import('./pages/admin/AdminAuditLog'));
 const AdminNotifications = lazy(() => import('./pages/admin/AdminNotifications'));
@@ -138,6 +139,7 @@ export default function App() {
           <Route path="sessions"              element={<AdminSessions />} />
           <Route path="users"         element={<AdminUsers />} />
           <Route path="enrollments"   element={<AdminEnrollments />} />
+          <Route path="induction"     element={<AdminInduction />} />
           <Route path="reports"       element={<AdminReports />} />
           <Route
             path="audit-log"

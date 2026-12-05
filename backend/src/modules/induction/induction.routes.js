@@ -32,6 +32,7 @@ router.post(
     requiredRole: "DIVISION_ADMIN",
     scopeType: "DIVISION",
     resolveScopeId: async (req) => {
+      if (!req.body?.enrollmentId) return null;
       const enr = await prisma.enrollment.findUnique({
         where: { id: req.body.enrollmentId },
         include: { bootcamp: true },

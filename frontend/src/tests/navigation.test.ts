@@ -4,7 +4,7 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect } from 'vitest';
-import { CalendarDays, FolderKanban } from 'lucide-react';
+import { Award, CalendarDays, FolderKanban } from 'lucide-react';
 import authReducer from '../features/auth/authSlice';
 import uiReducer from '../features/ui/uiSlice';
 import { ProtectedRoute, hasRequiredRole } from '../components/layout/ProtectedRoute';
@@ -35,6 +35,13 @@ describe('Navigation Seam - getNavForRole', () => {
       to: '/dashboard/admin/sessions',
       icon: CalendarDays,
     });
+
+    const inductionItem = allItems.find((i) => i.label === 'Induction');
+    expect(inductionItem).toMatchObject({
+      label: 'Induction',
+      to: '/dashboard/admin/induction',
+      icon: Award,
+    });
   });
 
   it('returns division-scoped navigation structure for DIVISION_ADMIN without Divisions or Audit Log', () => {
@@ -56,6 +63,13 @@ describe('Navigation Seam - getNavForRole', () => {
       label: 'Sessions',
       to: '/dashboard/admin/sessions',
       icon: CalendarDays,
+    });
+
+    const inductionItem = allItems.find((i) => i.label === 'Induction');
+    expect(inductionItem).toMatchObject({
+      label: 'Induction',
+      to: '/dashboard/admin/induction',
+      icon: Award,
     });
   });
 
