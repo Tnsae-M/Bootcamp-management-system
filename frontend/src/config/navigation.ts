@@ -4,7 +4,7 @@ import {
   BookOpen,
   BarChart3,
   Bell,
-  FolderKanban,
+  CalendarDays,
   Layers,
   ClipboardList,
   CheckSquare,
@@ -84,7 +84,7 @@ const instructorNav: NavSection[] = [
   {
     section: 'Teaching',
     items: [
-      { label: 'Sessions',       to: '/dashboard/instructor/sessions',       icon: FolderKanban },
+      { label: 'Sessions',       to: '/dashboard/instructor/sessions',       icon: CalendarDays },
       { label: 'Tasks',          to: '/dashboard/instructor/tasks',          icon: CheckSquare },
       { label: 'Submissions',    to: '/dashboard/instructor/submissions',    icon: FileText },
       { label: 'Attendance',     to: '/dashboard/instructor/attendance',     icon: UserCheck },
@@ -118,7 +118,7 @@ const studentNav: NavSection[] = [
     section: 'Learning',
     items: [
       { label: 'Enrolled Bootcamps', to: '/dashboard/student/bootcamps',         icon: BookOpen },
-      { label: 'Sessions',           to: '/dashboard/student/sessions',          icon: FolderKanban },
+      { label: 'Sessions',           to: '/dashboard/student/sessions',          icon: CalendarDays },
       { label: 'Tasks',              to: '/dashboard/student/tasks',             icon: ListChecks },
       { label: 'Progress',           to: '/dashboard/student/progress',          icon: TrendingUp },
     ],

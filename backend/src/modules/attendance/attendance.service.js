@@ -101,6 +101,9 @@ export const overrideAttendanceRecord = ({ record, newStatus, note = "" }) => {
 export const openWindow = async (sessionId, instructorId, windowMinutes = 30) => {
   const session = await prisma.session.findUnique({ where: { id: sessionId } });
   if (!session) throw buildError("Session not found", 404);
+  if (session.status !== "APPROVED") {
+    throw buildError("Attendance PIN can only be opened for approved sessions", 422);
+  }
 
   // Generate 5-character alphanumeric code
   const code = crypto.randomBytes(4).toString("hex").toUpperCase().slice(0, 5);
