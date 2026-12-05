@@ -1,8 +1,8 @@
 # CSEC-ASTU Bootcamp Management System (BMS) — Agent Handoff Document
 
-**Generated:** 2026-12-04  
+**Generated:** 2026-12-05  
 **Project Workspace:** `c:/web_dev_files/Bootcamp-management-system`  
-**Current State:** Backend 100% migrated to PostgreSQL & Prisma with legacy Mongoose completely removed (all 16 `*.model.js` files deleted); backend test suite 100% green (120/120 across 19 suites) and frontend unit tests green (18/18 across 4 suites). **Priority 1 (ADR-0015 & ADR-0016 API contract remediation), ADR-0012 Security/Auth Audit, ADR-0017 Scoped Role Assignment & Instructor Visibility, all high-priority `docs/issues.md` fixes, and Phase 1–4 Livery UI/UX Polish (`docs/ui-ux-improvement-plan.md`) are complete:** `tsc --noEmit` passes with **0 errors**, `vite build` succeeds cleanly, access tokens are stored strictly in memory, startup auth uses `GET /api/auth/session` with zero `401` console noise, and all Tier 1 & Tier 2 UI primitives (`Card`, `Button`, `Input`, `Textarea`, `Modal`, `Badge`, `EmptyState`, `StatusBadge`, `StatGrid`, `PageHeader`, `DataTable`, `DashboardLayout`) are upgraded with untinted shadows, standardized radii, and dark-mode-safe semantic tints. Remaining open items: End-to-End interactive verification, Backend TypeScript migration (ADR-0014), optional Phase 5 voice/microcopy polish, and deployment prep.
+**Current State:** Backend 100% migrated to PostgreSQL & Prisma with legacy Mongoose completely removed (all 16 `*.model.js` files deleted); backend test suite 100% green (120/120 across 19 suites) and frontend unit tests green (18/18 across 4 suites). **Priority 1 (ADR-0015 & ADR-0016 API contract remediation), ADR-0012 Security/Auth Audit, ADR-0017 Scoped Role Assignment & Instructor Visibility, and Phase 1–4 Livery UI/UX tokens (`docs/ui-ux-improvement-plan.md`) are complete.** Following manual testing ([`docs/issues.md`](docs/issues.md)) and codebase feasibility research ([`docs/issues-feasibility-research.md`](docs/issues-feasibility-research.md)), a `/grill-with-docs` → `/to-spec` → `/to-tickets` pass is now complete: [`GLOSSARY.md`](GLOSSARY.md) and [`ADR-0018`](docs/adr/0018-division-member-and-guest-role-retention.md) are updated, and GitHub Spec [#1](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1) with **9 tracer-bullet sub-issues ([#2–#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1))** is published (`ready-for-agent`) and ready for **`/implement-spec #1`**.
 
 ---
 
@@ -20,7 +20,7 @@ The **CSEC-ASTU Bootcamp Management System (BMS)** is the centralized management
   3. *Grading Mastery* (Average Score): Mean evaluation points awarded by instructors.
   4. *Capstone Milestones & Peer Review* (default 20% weight + 10% peer): Team milestones and peer feedback.
   - *Threshold:* Students achieving $\ge 75\%$ aggregate index are inducted into CSEC.
-- **Roles:** `SUPER_ADMIN`, `DIVISION_ADMIN`, `INSTRUCTOR`, `STUDENT`, `GUEST`.
+- **Roles:** `SUPER_ADMIN`, `DIVISION_ADMIN`, `INSTRUCTOR`, `STUDENT`, `GUEST` (plus `DIVISION_MEMBER` queued for Prisma `Role` enum via [ADR-0018](docs/adr/0018-division-member-and-guest-role-retention.md) / Issue [#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/10)).
 
 ---
 
@@ -36,6 +36,7 @@ Consult the ratified ADR documents:
 - [ADR-0015: Frontend ↔ Backend Route Alignment Audit](docs/adr/0015-frontend-backend-route-alignment-audit.md) — Full cross-reference of every frontend service call against every registered backend route. Identified 12 guaranteed 404 routes (wrong method, wrong path, non-existent endpoint), 6 missing frontend service files (progress, resources, notifications, audit, feedback, induction), 4 role-guard string case mismatches, and an ADR-0012 violation where the access token is persisted to `localStorage` instead of kept in memory.
 - [ADR-0016: API Contract Audit & Endpoint Cleanup](docs/adr/0016-api-contract-audit-and-cleanup.md) — Follow-up contract audit classifying broken 404 endpoints that need replacing (`resourcesService`, `projectsService`), redundant backend aliases not needed (`POST /attendance/`, `POST /enrollments/`, `GET /auth/verify/:token`, `POST /divisions/:divisionId/bootcamps`), dead frontend methods (`notificationsService.markAllAsRead`), and missing `authGuard` / lowercase `roleGuard` issues.
 - [ADR-0017: Scoped Role Assignment & Instructor Visibility](docs/adr/0017-scoped-role-assignment-and-instructor-visibility.md) — Implemented remediation for `user.service.js` persisting `UserRoleAssignment` updates, canonical role normalization, ADR-0005 `scopeType`/`scopeId` management in `AdminUsers.tsx`, and instructor-scoped sessions/tasks/attendance views.
+- [ADR-0018: `DIVISION_MEMBER` Role in Schema and `GUEST` Role Retention on Admission](docs/adr/0018-division-member-and-guest-role-retention.md) — Accepted decision adding `DIVISION_MEMBER` to Prisma `enum Role` (without a 5th portal in v1) and retaining `GUEST` alongside `STUDENT` on admission with `activeRole` auto-promotion.
 - [UI/UX Improvement Plan (Livery-Adapted)](docs/ui-ux-improvement-plan.md) — Structure, motion, 8px radii, 4px grid, and direct voice adapted from Udemy design kit while preserving CSEC-ASTU brand colors (`#2563eb` / `#3b82f6`).
 
 ---
@@ -215,22 +216,24 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
     - **Design Tokens & Motion (`index.css`):** Added `--surface`, `--surface-alt`, `--primary-hover`, `--border-subtle`, untinted `--shadow-soft`/`--shadow-card`/`--shadow-floating` tokens, balanced heading/paragraph wrapping, custom dark scrollbars, `animate-bms-float`, and `prefers-reduced-motion` support.
     - **Tier 1 Primitives:** Redesigned `card.tsx` (`rounded-2xl`, untinted shadows, smooth hover elevation, cleaner header/content rhythm), `button.tsx` (`rounded-lg`, `primary-hover`, subtle press feedback), `input.tsx` & `textarea.tsx` (`rounded-lg`, `h-10`, clean focus ring), `modal.tsx` (`rounded-2xl`, `max-h-[90vh]`, floating shadow), `badge.tsx` (4px compact pills with dark-mode-compatible translucent semantic tints), and `empty-state.tsx` (dashed card container).
     - **Tier 2 & Layout:** Updated `StatusBadge.tsx` (matching Lucide micro-icons and `RETURNED`/`ADMIN` mappings), `StatGrid.tsx` (clean `p-5` KPI cards matching `docs/images/ui ux inspiration dashboard.png`), `PageHeader.tsx`, `DataTable.tsx`, `DashboardLayout.tsx` (`max-w-[1340px]` centered container), `Sidebar.tsx`, plus `animate-bms-float` on live PIN modal (`InstructorSessions.tsx`) and induction index badge (`StudentProgress.tsx`).
+16. **Issue Feasibility Audit, Domain Refinement, Spec & Ticket Graph (2026-12-05):**
+    - Verified all 26 manual-testing findings in [`docs/issues-feasibility-research.md`](docs/issues-feasibility-research.md) against [`docs/issues.md`](docs/issues.md).
+    - Resolved all design, RBAC, and domain decisions via `/grill-with-docs`: updated **Guest** in [`GLOSSARY.md`](GLOSSARY.md) and recorded [`docs/adr/0018-division-member-and-guest-role-retention.md`](docs/adr/0018-division-member-and-guest-role-retention.md).
+    - Published Spec [#1](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1) and 9 vertical-slice GitHub sub-issues with native `blocked_by` edges (`ready-for-agent`):
+      - **Unblocked frontier:** [#2](https://github.com/Tnsae-M/Bootcamp-management-system/issues/2) (Guest → Student admission), [#3](https://github.com/Tnsae-M/Bootcamp-management-system/issues/3) (Division Users & live Reports), [#4](https://github.com/Tnsae-M/Bootcamp-management-system/issues/4) (Instructor Sessions & persistent PINs), [#5](https://github.com/Tnsae-M/Bootcamp-management-system/issues/5) (Instructor Excused attendance, `milestoneNumber`, Bootcamp Resources), [#6](https://github.com/Tnsae-M/Bootcamp-management-system/issues/6) (Shared Livery UI shell, `Card`/`PageHeader`, Navbar Bell & `/dashboard/profile`).
+      - **Blocked downstream:** [#7](https://github.com/Tnsae-M/Bootcamp-management-system/issues/7) (Division Admin RBAC & Dashboard, blocked by #2), [#8](https://github.com/Tnsae-M/Bootcamp-management-system/issues/8) (Student Bootcamp detail, Group contact reveal & hiding `COMPLETED`/`ARCHIVED`, blocked by #6), [#9](https://github.com/Tnsae-M/Bootcamp-management-system/issues/9) (Division Admin Sessions & Bootcamp interior, blocked by #6, #7), [#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/10) (`DIVISION_MEMBER` migration & Induction Review UI, blocked by #9).
 
 ---
 
 ## 7. What the Next Session Can Focus On
 
-1. **End-to-End Interactive Verification:**
-   - Test flows live across roles (Guest apply $\rightarrow$ Admin approve $\rightarrow$ Student PIN attendance with `749201` $\rightarrow$ Instructor grade submission $\rightarrow$ Induction leaderboard) and verify ADR-0012 silent refresh across page reloads.
-2. **Backend TypeScript Migration (ADR-0014):**
-   - Add `typescript`, `ts-node`/`tsx`, `@types/node`, `@types/express`, `@types/cookie-parser`, `@types/cors`, `@types/bcryptjs`, `@types/jsonwebtoken` as dev dependencies.
-   - Add `tsconfig.json` targeting `ESNext`/`NodeNext` modules with `strict: true`, `outDir: dist`, and path aliases matching the frontend conventions.
-   - Rename all `src/**/*.js` → `.ts` and `tests/**/*.js` → `.ts`; replace `require`/`module.exports` with ES module `import`/`export`.
-   - Replace inline JSDoc type comments with proper TypeScript interfaces/types; leverage Prisma-generated types (`import type { User, Bootcamp, … } from '@prisma/client'`) as the canonical entity shapes across all service and controller layers.
-   - Update `package.json` scripts: `"dev": "tsx watch src/server.ts"`, `"build": "tsc"`, `"start": "node dist/server.js"`.
-   - Ensure all 120 backend tests continue to pass under Vitest with TypeScript source.
-3. **Optional Phase 5 Voice & Microcopy Polish (`docs/ui-ux-improvement-plan.md`):**
-   - Tighten remaining modal subtitles, empty-state copy, and button labels to sentence-case ~10-word microcopy across pages.
+1. **Execute Spec #1 via `/implement-spec #1` (Primary Next Step):**
+   - Run `/implement-spec #1` to work the GitHub sub-issue task graph (`#2`–`#10`) onto an integration branch in isolated worktrees, driving each ticket with `/tdd` against the agreed Vitest + TypeScript/Vite seams, merging completed tickets, unlocking downstream issues (`#7` → `#9` → `#10`, `#8`), and finishing with `/code-review`.
+   - Note: Ticket [#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/10) includes a Prisma schema enum migration (`DIVISION_MEMBER`) and `backend/prisma/seed.js` / local DB migration verification.
+2. **End-to-End Interactive Verification:**
+   - Test flows live across roles after `/implement-spec #1` lands (Guest apply $\rightarrow$ Admin one-click Admit $\rightarrow$ Student Bootcamp detail & PIN attendance $\rightarrow$ Instructor Session/PIN/Resource/Milestone $\rightarrow$ Division Admin Session approval & Induction override).
+3. **Backend TypeScript Migration (ADR-0014):**
+   - Migrate backend `src/**/*.js` → `.ts` and `tests/**/*.js` → `.ts` after Spec #1 stabilizes.
 4. **Deployment Preparation:**
    - Dockerfile creation/review, production environment variable validation, and CI/CD check scripts.
 
@@ -240,7 +243,9 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
 
 When resuming work on this repository, the next agent should invoke:
 
-- `codebase-design` — To maintain the deep module boundaries established in Tier 1 and Tier 2 primitives.
-- `diagnosing-bugs` — If any live runtime API connection or database issues occur.
-- `tdd` — When introducing new API endpoints or complex feature slices.
-- `antigravity-guide` — For Antigravity workflow standards and tool ergonomics.
+- `implement-spec` — Primary orchestrator to execute Spec [#1](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1) and its blocking sub-issues ([#2–#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1)) on an integration branch.
+- `tdd` — Required per implementer subagent at the pre-agreed Vitest service/guard/store seams.
+- `code-review` — Two-axis (Standards + Spec) review over the final integration branch before resolving tickets.
+- `domain-modeling` — To keep `GLOSSARY.md` terms (`Group`, `Group Leader`, `Bootcamp`, `Division Member`, `Session`) and `ADR-0018` consistent.
+- `codebase-design` — To preserve the deep module boundaries established in Tier 1 and Tier 2 primitives.
+- `diagnosing-bugs` — If any live runtime API, Prisma migration, or PostgreSQL issue appears during verification.
