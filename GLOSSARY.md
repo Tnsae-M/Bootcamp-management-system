@@ -11,7 +11,7 @@ A person with a registered account. Identified by `id`. Holds one or more scoped
 _Avoid_: account, member, person
 
 **Guest**:
-A User who has registered but holds no active Bootcamp enrollment. Can browse open Bootcamp listings and submit Applications.
+A User persona for browsing open Bootcamp listings and submitting Applications. Every newly registered User starts as a Guest and may retain this role alongside other Bootcamp or Division roles.
 _Avoid_: unregistered, visitor, anonymous
 
 **Applicant**:
