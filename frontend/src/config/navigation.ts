@@ -40,9 +40,9 @@ export interface NavSection {
 export type RoleNavMap = Record<string, NavSection[]>;
 
 // ---------------------------------------------------------------------------
-// Admin / Super-Admin / Division-Admin nav
+// Super-Admin nav (global platform oversight)
 // ---------------------------------------------------------------------------
-const adminNav: NavSection[] = [
+const superAdminNav: NavSection[] = [
   {
     items: [
       { label: 'Dashboard',      to: '/dashboard/admin',              icon: LayoutDashboard },
@@ -62,6 +62,37 @@ const adminNav: NavSection[] = [
     items: [
       { label: 'Reports',        to: '/dashboard/admin/reports',      icon: BarChart3 },
       { label: 'Audit Log',      to: '/dashboard/admin/audit-log',    icon: ShieldAlert },
+    ],
+  },
+  {
+    section: 'Communication',
+    items: [
+      { label: 'Notifications',  to: '/dashboard/admin/notifications', icon: Bell, badgeKey: 'unreadNotifications' },
+    ],
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Division-Admin nav (scoped to assigned Division; no Divisions or Audit Log)
+// ---------------------------------------------------------------------------
+const divisionAdminNav: NavSection[] = [
+  {
+    items: [
+      { label: 'Dashboard',      to: '/dashboard/admin',              icon: LayoutDashboard },
+    ],
+  },
+  {
+    section: 'Management',
+    items: [
+      { label: 'Bootcamps',      to: '/dashboard/admin/bootcamps',    icon: BookOpen },
+      { label: 'Users',          to: '/dashboard/admin/users',        icon: Users },
+      { label: 'Enrollments',    to: '/dashboard/admin/enrollments',  icon: ClipboardList },
+    ],
+  },
+  {
+    section: 'Analytics',
+    items: [
+      { label: 'Reports',        to: '/dashboard/admin/reports',      icon: BarChart3 },
     ],
   },
   {
@@ -155,8 +186,8 @@ const guestNav: NavSection[] = [
 // Role → nav map
 // ---------------------------------------------------------------------------
 export const roleNavMap: RoleNavMap = {
-  SUPER_ADMIN:    adminNav,
-  DIVISION_ADMIN: adminNav,
+  SUPER_ADMIN:    superAdminNav,
+  DIVISION_ADMIN: divisionAdminNav,
   INSTRUCTOR:     instructorNav,
   STUDENT:        studentNav,
   GUEST:          guestNav,

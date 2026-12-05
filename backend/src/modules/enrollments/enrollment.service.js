@@ -81,6 +81,15 @@ export const applyToBootcamp = async ({
   });
 };
 
+const USER_ENROLLMENT_SELECT = {
+  id: true,
+  fullName: true,
+  email: true,
+  universityId: true,
+  department: true,
+  telegramUsername: true,
+};
+
 export const getBootcampEnrollments = async (bootcampId, status) => {
   const where = { bootcampId };
   if (status) where.status = status;
@@ -88,14 +97,29 @@ export const getBootcampEnrollments = async (bootcampId, status) => {
   return await prisma.enrollment.findMany({
     where,
     include: {
-      user: {
+      user: { select: USER_ENROLLMENT_SELECT },
+    },
+    orderBy: { appliedAt: "desc" },
+  });
+};
+
+export const getDivisionEnrollments = async (divisionId, status, deps = {}) => {
+  const db = deps.prisma || prisma;
+  const where = {
+    bootcamp: { divisionId },
+  };
+  if (status) where.status = status;
+
+  return await db.enrollment.findMany({
+    where,
+    include: {
+      user: { select: USER_ENROLLMENT_SELECT },
+      bootcamp: {
         select: {
           id: true,
-          fullName: true,
-          email: true,
-          universityId: true,
-          department: true,
-          telegramUsername: true,
+          title: true,
+          divisionId: true,
+          status: true,
         },
       },
     },

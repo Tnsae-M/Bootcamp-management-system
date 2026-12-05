@@ -1,5 +1,13 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect } from 'vitest';
 import { CalendarDays, FolderKanban } from 'lucide-react';
+import authReducer from '../features/auth/authSlice';
+import uiReducer from '../features/ui/uiSlice';
+import { ProtectedRoute, hasRequiredRole } from '../components/layout/ProtectedRoute';
 import {
   getNavForRole,
   getDashboardRoot,
@@ -17,13 +25,20 @@ describe('Navigation Seam - getNavForRole', () => {
     expect(allLabels).toContain('Bootcamps');
     expect(allLabels).toContain('Users');
     expect(allLabels).toContain('Reports');
+    expect(allLabels).toContain('Audit Log');
   });
 
-  it('returns admin navigation structure for DIVISION_ADMIN', () => {
+  it('returns division-scoped navigation structure for DIVISION_ADMIN without Divisions or Audit Log', () => {
     const nav = getNavForRole('DIVISION_ADMIN');
     const allLabels = nav.flatMap((s) => s.items.map((i) => i.label));
-    expect(allLabels).toContain('Divisions');
+    expect(allLabels).toContain('Dashboard');
     expect(allLabels).toContain('Bootcamps');
+    expect(allLabels).toContain('Users');
+    expect(allLabels).toContain('Enrollments');
+    expect(allLabels).toContain('Reports');
+    expect(allLabels).toContain('Notifications');
+    expect(allLabels).not.toContain('Divisions');
+    expect(allLabels).not.toContain('Audit Log');
   });
 
   it('returns instructor navigation structure for INSTRUCTOR', () => {
@@ -96,6 +111,83 @@ describe('Navigation Seam - getNotificationsRoute', () => {
     expect(getNotificationsRoute(null)).toBe('/dashboard/guest/applications');
     expect(getNotificationsRoute(undefined)).toBe('/dashboard/guest/applications');
     expect(getNotificationsRoute('UNKNOWN')).toBe('/dashboard/guest/applications');
+  });
+});
+
+describe('ProtectedRoute Seam - Role Partitioning', () => {
+  const renderRouteForRole = (activeRole: string, requiredRole: string | string[]) => {
+    const store = configureStore({
+      reducer: { auth: authReducer, ui: uiReducer },
+      preloadedState: {
+        auth: {
+          user: {
+            id: 'u-1',
+            fullName: 'Test User',
+            email: 'test@csec.astu.edu.et',
+            isEmailVerified: true,
+            roles: [activeRole],
+          },
+          token: 'tok',
+          isAuthenticated: true,
+          loading: false,
+          error: null,
+          activeRole,
+          isInitializing: false,
+        },
+      },
+    });
+
+    return renderToStaticMarkup(
+      React.createElement(
+        Provider,
+        { store, children: null },
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/dashboard/admin/divisions'] },
+          React.createElement(
+            Routes,
+            null,
+            React.createElement(Route, {
+              path: '/dashboard/admin/divisions',
+              element: React.createElement(
+                ProtectedRoute,
+                { requiredRole: requiredRole as any, children: React.createElement('div', null, 'Allowed Content') }
+              ),
+            }),
+            React.createElement(Route, {
+              path: '/dashboard/admin',
+              element: React.createElement('div', null, 'Admin Fallback'),
+            }),
+            React.createElement(Route, {
+              path: '/',
+              element: React.createElement('div', null, 'Root Fallback'),
+            })
+          )
+        )
+      )
+    );
+  };
+
+  it('blocks DIVISION_ADMIN from SUPER_ADMIN-only routes and allows SUPER_ADMIN', () => {
+    expect(hasRequiredRole('DIVISION_ADMIN', 'SUPER_ADMIN')).toBe(false);
+    expect(hasRequiredRole('SUPER_ADMIN', 'SUPER_ADMIN')).toBe(true);
+
+    const divAdminHtml = renderRouteForRole('DIVISION_ADMIN', 'SUPER_ADMIN');
+    expect(divAdminHtml).not.toContain('Allowed Content');
+
+    const superAdminHtml = renderRouteForRole('SUPER_ADMIN', 'SUPER_ADMIN');
+    expect(superAdminHtml).toContain('Allowed Content');
+  });
+
+  it('supports requiredRole as string[]', () => {
+    expect(hasRequiredRole('DIVISION_ADMIN', ['SUPER_ADMIN', 'DIVISION_ADMIN'])).toBe(true);
+    expect(hasRequiredRole('STUDENT', ['SUPER_ADMIN', 'DIVISION_ADMIN'])).toBe(false);
+
+    const divAdminHtml = renderRouteForRole('DIVISION_ADMIN', ['SUPER_ADMIN', 'DIVISION_ADMIN']);
+    expect(divAdminHtml).toContain('Allowed Content');
+
+    const studentHtml = renderRouteForRole('STUDENT', ['SUPER_ADMIN', 'DIVISION_ADMIN']);
+    expect(studentHtml).not.toContain('Allowed Content');
   });
 });
 

@@ -88,6 +88,56 @@ export function filterAdminBootcamps(
 }
 
 /**
+ * Filters Divisions to those managed by the active Division Admin,
+ * or returns all Divisions when SUPER_ADMIN is active.
+ */
+export function filterAdminDivisions<T extends { id: string }>(
+  divisions: T[],
+  user: User | null,
+  activeRole?: string | null
+): T[] {
+  const divisionIds = getAdminDivisionIds(user, activeRole);
+  if (divisionIds === null) return divisions;
+  const divisionSet = new Set(divisionIds);
+  return divisions.filter((d) => divisionSet.has(d.id));
+}
+
+/**
+ * Computes scoped divisions and whether the division selector should be locked
+ * to a single division for a Division Admin.
+ */
+export function getDivisionSelectorState<T extends { id: string }>(
+  divisions: T[],
+  user: User | null,
+  activeRole?: string | null
+): {
+  scopedDivisions: T[];
+  lockedDivisionId: string | null;
+  isLocked: boolean;
+} {
+  const adminDivisionIds = getAdminDivisionIds(user, activeRole);
+  if (adminDivisionIds === null) {
+    return {
+      scopedDivisions: divisions,
+      lockedDivisionId: null,
+      isLocked: false,
+    };
+  }
+
+  const scopedDivisions = filterAdminDivisions(divisions, user, activeRole);
+  const lockedDivisionId =
+    adminDivisionIds.length === 1
+      ? scopedDivisions[0]?.id || adminDivisionIds[0]
+      : null;
+
+  return {
+    scopedDivisions,
+    lockedDivisionId,
+    isLocked: lockedDivisionId !== null,
+  };
+}
+
+/**
  * Determines whether the active admin can add/remove a given Role Assignment.
  */
 export function canDivisionAdminManageAssignment(

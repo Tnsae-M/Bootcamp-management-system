@@ -11,6 +11,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAppSelector } from '@/app/hooks';
+import { filterAdminBootcamps, getDivisionSelectorState } from '@/utils/scope';
 import { bootcampsService } from '@/services/bootcamps.service';
 import { divisionsService } from '@/services/divisions.service';
 import { Bootcamp, Division, BootcampStatus } from '@/types';
@@ -26,9 +28,16 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AdminBootcamps() {
+  const { user: currentUser, activeRole } = useAppSelector((state) => state.auth);
   const [bootcamps, setBootcamps] = useState<Bootcamp[]>([]);
   const [divisions, setDivisions] = useState<Division[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const { scopedDivisions, lockedDivisionId, isLocked } = getDivisionSelectorState(
+    divisions,
+    currentUser,
+    activeRole
+  );
 
   // Create Modal
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -75,19 +84,25 @@ export default function AdminBootcamps() {
 
   useEffect(() => {
     loadBootcamps();
-  }, []);
+  }, [activeRole]);
 
   const loadBootcamps = async () => {
     setLoading(true);
     try {
       const [bcList, divList] = await Promise.all([
-        bootcampsService.getBootcamps().catch(() => []),
+        bootcampsService.getBootcamps({ scope: 'managed' }).catch(() => []),
         divisionsService.getDivisions().catch(() => []),
       ]);
-      setBootcamps(bcList);
+      const scopedBcs = filterAdminBootcamps(bcList, currentUser, activeRole);
+      const divState = getDivisionSelectorState(divList, currentUser, activeRole);
+      setBootcamps(scopedBcs);
       setDivisions(divList);
-      if (divList.length > 0 && !bootcampForm.divisionId) {
-        setBootcampForm((prev) => ({ ...prev, divisionId: divList[0].id }));
+      const defaultDivisionId = divState.lockedDivisionId || divState.scopedDivisions[0]?.id || '';
+      if (defaultDivisionId) {
+        setBootcampForm((prev) => ({
+          ...prev,
+          divisionId: divState.lockedDivisionId || prev.divisionId || defaultDivisionId,
+        }));
       }
     } catch {
       toast.error('Failed to load bootcamps list');
@@ -136,7 +151,7 @@ export default function AdminBootcamps() {
       setCreateModalOpen(false);
       setBootcampForm({
         title: '',
-        divisionId: divisions[0]?.id || '',
+        divisionId: lockedDivisionId || scopedDivisions[0]?.id || '',
         description: '',
         startDate: '',
         endDate: '',
@@ -414,13 +429,18 @@ export default function AdminBootcamps() {
               />
             </FormField>
 
-            <FormField label="Division Track" required>
+            <FormField
+              label="Division Track"
+              required
+              hint={isLocked ? 'Locked to your assigned division' : undefined}
+            >
               <select
-                value={bootcampForm.divisionId}
+                value={lockedDivisionId || bootcampForm.divisionId}
                 onChange={(e) => setBootcampForm({ ...bootcampForm, divisionId: e.target.value })}
-                className="w-full rounded-md border border-[var(--input)] bg-[var(--background)] p-2 text-sm text-[var(--foreground)]"
+                disabled={creating || isLocked}
+                className="w-full rounded-md border border-[var(--input)] bg-[var(--background)] p-2 text-sm text-[var(--foreground)] disabled:opacity-70"
               >
-                {divisions.map((d) => (
+                {scopedDivisions.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
                   </option>

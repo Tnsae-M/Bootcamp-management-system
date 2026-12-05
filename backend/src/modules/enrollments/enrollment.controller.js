@@ -36,6 +36,21 @@ export const getBootcampEnrollments = async (req, res, next) => {
   }
 };
 
+export const getDivisionEnrollments = async (req, res, next) => {
+  try {
+    const enrollments = await enrollmentService.getDivisionEnrollments(
+      req.params.divisionId,
+      req.query.status
+    );
+    return res.status(200).json({
+      success: true,
+      data: enrollments,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const getMyEnrollments = async (req, res, next) => {
   try {
     const userId = req.user.id || req.user.userId;

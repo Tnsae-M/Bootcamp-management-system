@@ -7,6 +7,8 @@ import {
   Loader2,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAppSelector } from '@/app/hooks';
+import { filterAdminBootcamps } from '@/utils/scope';
 import { enrollmentsService } from '@/services/enrollments.service';
 import { bootcampsService } from '@/services/bootcamps.service';
 import { Enrollment, Bootcamp } from '@/types';
@@ -17,6 +19,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AdminEnrollments() {
+  const { user: currentUser, activeRole } = useAppSelector((state) => state.auth);
   const [bootcamps, setBootcamps] = useState<Bootcamp[]>([]);
   const [selectedBootcampId, setSelectedBootcampId] = useState<string>('');
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
@@ -26,17 +29,21 @@ export default function AdminEnrollments() {
 
   useEffect(() => {
     loadBootcamps();
-  }, []);
+  }, [activeRole]);
 
   const loadBootcamps = async () => {
     setLoading(true);
     try {
-      const bcList = await bootcampsService.getBootcamps();
-      setBootcamps(bcList);
-      if (bcList.length > 0) {
-        const firstId = bcList[0].id;
+      const bcList = await bootcampsService.getBootcamps({ scope: 'managed' });
+      const scopedBcs = filterAdminBootcamps(bcList, currentUser, activeRole);
+      setBootcamps(scopedBcs);
+      if (scopedBcs.length > 0) {
+        const firstId = scopedBcs[0].id;
         setSelectedBootcampId(firstId);
         loadEnrollments(firstId);
+      } else {
+        setSelectedBootcampId('');
+        setEnrollments([]);
       }
     } catch {
       toast.error('Failed to load bootcamps');

@@ -1,7 +1,20 @@
-import { describe, it, expect } from 'vitest';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, it, expect, vi } from 'vitest';
+import authReducer from '../features/auth/authSlice';
+import uiReducer from '../features/ui/uiSlice';
+import apiClient from '../api/client';
+import { bootcampsService } from '../services/bootcamps.service';
+import { enrollmentsService } from '../services/enrollments.service';
+import AdminDashboard, { fetchAdminDashboardData } from '../pages/admin/AdminDashboard';
 import {
   filterInstructorBootcamps,
   filterAdminBootcamps,
+  filterAdminDivisions,
+  getDivisionSelectorState,
   getAdminDivisionIds,
   canDivisionAdminManageAssignment,
 } from '../utils/scope';
@@ -272,5 +285,174 @@ describe('filterAdminBootcamps & canDivisionAdminManageAssignment (Ticket #3)', 
         true
       )
     ).toBe(true);
+  });
+});
+
+describe('Division Scoping & Service Contracts (Ticket #7)', () => {
+  const divisions = [
+    { id: 'div-cyber', name: 'Cybersecurity', slug: 'cybersecurity' },
+    { id: 'div-web', name: 'Development', slug: 'development' },
+  ];
+
+  it('filters divisions and locks selector when DIVISION_ADMIN manages one division', () => {
+    const divAdmin: User = {
+      id: 'u-div',
+      fullName: 'Cyber Head',
+      email: 'cyber@csec.astu.edu.et',
+      isEmailVerified: true,
+      roles: ['DIVISION_ADMIN'],
+      roleAssignments: [
+        { role: 'DIVISION_ADMIN', scopeType: 'DIVISION', scopeId: 'div-cyber' },
+      ],
+    };
+
+    const scoped = filterAdminDivisions(divisions, divAdmin, 'DIVISION_ADMIN');
+    expect(scoped.map((d) => d.id)).toEqual(['div-cyber']);
+
+    const lockedState = getDivisionSelectorState(divisions, divAdmin, 'DIVISION_ADMIN');
+    expect(lockedState).toEqual({
+      scopedDivisions: [divisions[0]],
+      lockedDivisionId: 'div-cyber',
+      isLocked: true,
+    });
+  });
+
+  it('leaves division selector unlocked for SUPER_ADMIN', () => {
+    const superAdmin: User = {
+      id: 'u-super',
+      fullName: 'Super Admin',
+      email: 'super@csec.astu.edu.et',
+      isEmailVerified: true,
+      roles: ['SUPER_ADMIN'],
+      roleAssignments: [{ role: 'SUPER_ADMIN', scopeType: 'GLOBAL', scopeId: null }],
+    };
+
+    expect(filterAdminDivisions(divisions, superAdmin, 'SUPER_ADMIN')).toHaveLength(2);
+    expect(getDivisionSelectorState(divisions, superAdmin, 'SUPER_ADMIN')).toEqual({
+      scopedDivisions: divisions,
+      lockedDivisionId: null,
+      isLocked: false,
+    });
+  });
+
+  it('passes scope=managed on bootcampsService.getBootcamps and queries division enrollments', async () => {
+    const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: [] } as any);
+
+    await bootcampsService.getBootcamps({ scope: 'managed' });
+    expect(getSpy).toHaveBeenCalledWith('/bootcamps', { params: { scope: 'managed' } });
+
+    await enrollmentsService.getEnrollmentsByDivision('div-cyber', 'APPLICANT');
+    expect(getSpy).toHaveBeenCalledWith('/enrollments/division/div-cyber', {
+      params: { status: 'APPLICANT' },
+    });
+
+    getSpy.mockRestore();
+  });
+});
+
+describe('AdminDashboard Role Partitioning Seam (Ticket #7)', () => {
+  const renderDashboardFor = (user: User, activeRole: string) => {
+    const store = configureStore({
+      reducer: { auth: authReducer, ui: uiReducer },
+      preloadedState: {
+        auth: {
+          user,
+          token: 'tok',
+          isAuthenticated: true,
+          loading: false,
+          error: null,
+          activeRole,
+          isInitializing: false,
+        },
+      },
+    });
+
+    return renderToStaticMarkup(
+      React.createElement(
+        Provider,
+        { store, children: null },
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/dashboard/admin'] },
+          React.createElement(AdminDashboard)
+        )
+      )
+    );
+  };
+
+  it('renders Division-scoped KPIs and cards without New Division for DIVISION_ADMIN', () => {
+    const divAdmin: User = {
+      id: 'u-div',
+      fullName: 'Cyber Head',
+      email: 'cyber@csec.astu.edu.et',
+      isEmailVerified: true,
+      roles: ['DIVISION_ADMIN'],
+      roleAssignments: [
+        { role: 'DIVISION_ADMIN', scopeType: 'DIVISION', scopeId: 'div-cyber' },
+      ],
+    };
+
+    const html = renderDashboardFor(divAdmin, 'DIVISION_ADMIN');
+    expect(html).not.toContain('New Division');
+    expect(html).toContain('Division Users');
+    expect(html).toContain('Division Bootcamps');
+    expect(html).toContain('Pending Applicants');
+    expect(html).toContain('Pending Sessions');
+    expect(html).toContain('Division Applicants');
+    expect(html).toContain('Pending Session Approvals');
+    expect(html).not.toContain('CSEC-ASTU Divisions');
+    expect(html).not.toContain('Recent System Activity');
+  });
+
+  it('preserves SUPER_ADMIN view with 7-word subtitle, New Division, and Audit Log preview', () => {
+    const superAdmin: User = {
+      id: 'u-super',
+      fullName: 'Super Admin',
+      email: 'super@csec.astu.edu.et',
+      isEmailVerified: true,
+      roles: ['SUPER_ADMIN'],
+      roleAssignments: [{ role: 'SUPER_ADMIN', scopeType: 'GLOBAL', scopeId: null }],
+    };
+
+    const html = renderDashboardFor(superAdmin, 'SUPER_ADMIN');
+    expect(html).toContain('New Division');
+    expect(html).toContain('Overview of your divisions, bootcamps, and activity.');
+    expect(html).toContain('CSEC-ASTU Divisions');
+    expect(html).toContain('Recent System Activity');
+  });
+
+  it('never calls auditService.getActivities for DIVISION_ADMIN and fetches division applicants + sessions', async () => {
+    const mockServices = {
+      getDivisions: vi.fn().mockResolvedValue([]),
+      getBootcamps: vi.fn().mockResolvedValue([{ id: 'bc-cyber', divisionId: 'div-cyber' }]),
+      getUsers: vi.fn().mockResolvedValue([{ id: 'u-1' }]),
+      getActivities: vi.fn().mockResolvedValue([{ id: 'act-1' }]),
+      getSessions: vi.fn().mockResolvedValue([{ id: 's-1', status: 'PENDING' }]),
+      getEnrollmentsByDivision: vi.fn().mockResolvedValue([{ id: 'enr-1', status: 'APPLICANT' }]),
+    };
+
+    const divData = await fetchAdminDashboardData({
+      isSuperAdminActive: false,
+      adminDivisionIds: ['div-cyber'],
+      services: mockServices,
+    });
+
+    expect(mockServices.getActivities).not.toHaveBeenCalled();
+    expect(mockServices.getDivisions).not.toHaveBeenCalled();
+    expect(mockServices.getBootcamps).toHaveBeenCalledWith({ scope: 'managed' });
+    expect(mockServices.getUsers).toHaveBeenCalled();
+    expect(mockServices.getSessions).toHaveBeenCalled();
+    expect(mockServices.getEnrollmentsByDivision).toHaveBeenCalledWith('div-cyber', 'APPLICANT');
+    expect(divData.applicants).toHaveLength(1);
+    expect(divData.sessions).toHaveLength(1);
+
+    const superData = await fetchAdminDashboardData({
+      isSuperAdminActive: true,
+      adminDivisionIds: null,
+      services: mockServices,
+    });
+    expect(mockServices.getActivities).toHaveBeenCalledWith(5);
+    expect(mockServices.getDivisions).toHaveBeenCalled();
+    expect(superData.activities).toHaveLength(1);
   });
 });

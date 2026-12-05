@@ -18,29 +18,32 @@ const expandRoles = (roles) => {
   return expanded;
 };
 
+const extractUserFromAuthHeader = (req) => {
+  const authHeader = req.headers?.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return;
+  }
+
+  const token = authHeader.substring(7);
+  if (!process.env.JWT_SECRET) {
+    const error = new Error("Server configuration error: JWT secret missing");
+    error.status = 500;
+    throw error;
+  }
+
+  const payload = jwt.verify(token, process.env.JWT_SECRET);
+  req.user = {
+    id: payload.userId || payload.id,
+    userId: payload.userId || payload.id,
+    roles: payload.roles || [],
+    roleAssignments: payload.roleAssignments || [],
+  };
+};
+
 export const roleGuard = (allowedRoles) => {
   return (req, res, next) => {
     try {
-      // Get token from Authorization header
-      const authHeader = req.headers.authorization;
-
-      if (authHeader && authHeader.startsWith("Bearer ")) {
-        const token = authHeader.substring(7);
-        if (!process.env.JWT_SECRET) {
-          const error = new Error(
-            "Server configuration error: JWT secret missing",
-          );
-          error.status = 500;
-          return next(error);
-        }
-        const payload = jwt.verify(token, process.env.JWT_SECRET);
-        req.user = {
-          id: payload.userId || payload.id,
-          userId: payload.userId || payload.id,
-          roles: payload.roles || [],
-          roleAssignments: payload.roleAssignments || [],
-        };
-      }
+      extractUserFromAuthHeader(req);
 
       if (!req.user || !req.user.roles || req.user.roles.length === 0) {
         const error = new Error("Access denied: Authentication required");
@@ -86,25 +89,7 @@ export const roleGuard = (allowedRoles) => {
 
 export const authGuard = (req, res, next) => {
   try {
-    const authHeader = req.headers.authorization;
-
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      const token = authHeader.substring(7);
-      if (!process.env.JWT_SECRET) {
-        const error = new Error(
-          "Server configuration error: JWT secret missing",
-        );
-        error.status = 500;
-        return next(error);
-      }
-      const payload = jwt.verify(token, process.env.JWT_SECRET);
-      req.user = {
-        id: payload.userId || payload.id,
-        userId: payload.userId || payload.id,
-        roles: payload.roles || [],
-        roleAssignments: payload.roleAssignments || [],
-      };
-    }
+    extractUserFromAuthHeader(req);
 
     if (!req.user) {
       const error = new Error("Authentication required");
@@ -125,4 +110,13 @@ export const authGuard = (req, res, next) => {
     }
     next(err);
   }
+};
+
+export const optionalAuth = (req, res, next) => {
+  try {
+    extractUserFromAuthHeader(req);
+  } catch {
+    // Public routes ignore missing or stale tokens
+  }
+  return next();
 };
