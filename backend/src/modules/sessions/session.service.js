@@ -26,6 +26,17 @@ export const validateSessionTiming = ({
   const start = new Date(startTime).getTime();
   const end = new Date(endTime).getTime();
 
+  if (!startTime || !endTime || Number.isNaN(start) || Number.isNaN(end)) {
+    throw buildError("Please provide valid start and end dates/times.", 400);
+  }
+
+  if (start < Date.now()) {
+    throw buildError(
+      "Cannot schedule a session in the past. Please choose a future date and time.",
+      400
+    );
+  }
+
   // 1. Minimum duration: 30 minutes
   const durationMs = end - start;
   if (durationMs < 30 * 60 * 1000) {

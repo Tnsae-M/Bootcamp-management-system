@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { getNavForRole, getDashboardRoot, roleDashboardRoot } from '../config/navigation';
+import { CalendarDays, FolderKanban } from 'lucide-react';
+import { getNavForRole, getDashboardRoot } from '../config/navigation';
 
 describe('Navigation Seam - getNavForRole', () => {
   it('returns admin navigation structure for SUPER_ADMIN', () => {
@@ -23,22 +24,32 @@ describe('Navigation Seam - getNavForRole', () => {
 
   it('returns instructor navigation structure for INSTRUCTOR', () => {
     const nav = getNavForRole('INSTRUCTOR');
-    const allLabels = nav.flatMap((s) => s.items.map((i) => i.label));
+    const allItems = nav.flatMap((s) => s.items);
+    const allLabels = allItems.map((i) => i.label);
     expect(allLabels).toContain('Teaching Hub');
     expect(allLabels).toContain('Sessions');
     expect(allLabels).toContain('Tasks');
     expect(allLabels).toContain('Submissions');
     expect(allLabels).toContain('Attendance');
+
+    const sessionsItem = allItems.find((i) => i.label === 'Sessions');
+    expect(sessionsItem?.icon).toBe(CalendarDays);
+    expect(sessionsItem?.icon).not.toBe(FolderKanban);
   });
 
   it('returns student navigation structure for STUDENT', () => {
     const nav = getNavForRole('STUDENT');
-    const allLabels = nav.flatMap((s) => s.items.map((i) => i.label));
+    const allItems = nav.flatMap((s) => s.items);
+    const allLabels = allItems.map((i) => i.label);
     expect(allLabels).toContain('My Dashboard');
     expect(allLabels).toContain('Enrolled Bootcamps');
     expect(allLabels).toContain('Progress');
     expect(allLabels).toContain('Sessions');
     expect(allLabels).toContain('Tasks');
+
+    const sessionsItem = allItems.find((i) => i.label === 'Sessions');
+    expect(sessionsItem?.icon).toBe(CalendarDays);
+    expect(sessionsItem?.icon).not.toBe(FolderKanban);
   });
 
   it('returns guest navigation for GUEST or missing role', () => {

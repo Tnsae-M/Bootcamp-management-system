@@ -1,10 +1,26 @@
-import { describe, test, expect } from "vitest";
-import {
+import { describe, test, expect, vi, beforeEach } from "vitest";
+
+const mockSession = {
+  findUnique: vi.fn(),
+};
+const mockAttendanceCode = {
+  upsert: vi.fn(),
+};
+
+vi.mock("../src/config/prisma.js", () => ({
+  default: {
+    session: mockSession,
+    attendanceCode: mockAttendanceCode,
+  },
+}));
+
+const {
   determineAttendanceStatus,
   verifyAndRecordAttendance,
   overrideAttendanceRecord,
-  submitCode
-} from "../src/modules/attendance/attendance.service.js";
+  submitCode,
+  openWindow
+} = await import("../src/modules/attendance/attendance.service.js");
 
 describe("attendance.service - determineAttendanceStatus", () => {
   test("classifies attendance as PRESENT when submitted within the active window (<= 30 min)", () => {
@@ -149,5 +165,45 @@ describe("attendance.service - overrideAttendanceRecord", () => {
     await expect(submitCode("sess-1", "u-1", "   ")).rejects.toThrow(
       "Session ID and attendance code are required"
     );
+  });
+});
+
+describe("attendance.service - openWindow", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test.each(["PENDING", "REJECTED", "CANCELLED", "COMPLETED"])(
+    "rejects opening attendance PIN when session status is %s (400/422)",
+    async (status) => {
+      mockSession.findUnique.mockResolvedValue({ id: "sess-1", status });
+
+      let caught;
+      try {
+        await openWindow("sess-1", "inst-1", 15);
+      } catch (err) {
+        caught = err;
+      }
+
+      expect(caught).toBeDefined();
+      expect([400, 422]).toContain(caught.statusCode);
+      expect(caught.message).toMatch(/approved/i);
+      expect(mockAttendanceCode.upsert).not.toHaveBeenCalled();
+    }
+  );
+
+  test("opens attendance window and returns code when session is APPROVED", async () => {
+    mockSession.findUnique.mockResolvedValue({ id: "sess-1", status: "APPROVED" });
+    mockAttendanceCode.upsert.mockImplementation(async ({ create }) => ({
+      ...create,
+      id: "ac-1",
+    }));
+
+    const result = await openWindow("sess-1", "inst-1", 15);
+
+    expect(mockAttendanceCode.upsert).toHaveBeenCalledTimes(1);
+    expect(result.code).toHaveLength(5);
+    expect(result.windowMinutes).toBe(15);
+    expect(result.expiresAt).toBeInstanceOf(Date);
   });
 });

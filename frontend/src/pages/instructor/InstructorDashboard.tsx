@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  FolderKanban,
+  CalendarDays,
   CheckSquare,
   FileText,
   UserCheck,
@@ -71,7 +71,7 @@ export default function InstructorDashboard() {
     {
       title: 'Scheduled Sessions',
       value: sessions.length,
-      icon: <FolderKanban className="h-5 w-5 text-blue-500" />,
+      icon: <CalendarDays className="h-5 w-5 text-blue-500" />,
       description: 'Lectures and practical labs',
     },
     {
@@ -158,7 +158,11 @@ export default function InstructorDashboard() {
                         <p className="font-semibold text-[var(--foreground)]">{sess.title}</p>
                         <div className="flex items-center gap-1.5 text-[var(--muted-foreground)] text-[11px] mt-0.5">
                           <Calendar className="h-3 w-3" />
-                          <span>{sess.date ? new Date(sess.date).toLocaleDateString() : 'TBA'}</span>
+                          <span>
+                            {sess.startTime || sess.date
+                              ? new Date((sess.startTime || sess.date) as string).toLocaleDateString()
+                              : 'TBA'}
+                          </span>
                           {sess.location && <span>• {sess.location}</span>}
                         </div>
                       </div>

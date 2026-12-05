@@ -106,4 +106,47 @@ describe("session.service - validateSessionTiming", () => {
       })
     ).not.toThrow();
   });
+
+  test("rejects invalid or time-only date strings (e.g. '14:00') with 400", () => {
+    expect(() =>
+      validateSessionTiming({
+        startTime: "14:00",
+        endTime: "16:00",
+        isNew: true,
+        existingSessions: []
+      })
+    ).toThrow("Please provide valid start and end dates/times.");
+
+    expect(() =>
+      validateSessionTiming({
+        startTime: "",
+        endTime: null,
+        isNew: true,
+        existingSessions: []
+      })
+    ).toThrow("Please provide valid start and end dates/times.");
+  });
+
+  test("rejects sessions scheduled in the past before the 1-hour advance check (400)", () => {
+    const startTime = new Date(Date.now() - 60 * 60 * 1000); // 1 hour ago
+    const endTime = new Date(Date.now() + 60 * 60 * 1000); // 1 hour from now
+
+    let caught;
+    try {
+      validateSessionTiming({
+        startTime,
+        endTime,
+        isNew: true,
+        existingSessions: []
+      });
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeDefined();
+    expect(caught.statusCode).toBe(400);
+    expect(caught.message).toBe(
+      "Cannot schedule a session in the past. Please choose a future date and time."
+    );
+  });
 });

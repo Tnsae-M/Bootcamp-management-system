@@ -1,26 +1,32 @@
 import React, { useEffect, useState } from 'react';
 import {
-  FolderKanban,
+  CalendarDays,
   Plus,
   KeyRound,
   Calendar,
   Clock,
   MapPin,
   Loader2,
-  CheckCircle2,
-  AlertCircle,
   Copy,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppSelector } from '@/app/hooks';
 import { filterInstructorBootcamps } from '@/utils/scope';
+import {
+  buildSessionProposalPayload,
+  formatSessionDate,
+  formatSessionTimeRange,
+  sanitizeApiErrorMessage,
+  getSessionPinState,
+} from '@/utils/sessionForm';
 import { sessionsService } from '@/services/sessions.service';
 import { attendanceService } from '@/services/attendance.service';
 import { bootcampsService } from '@/services/bootcamps.service';
 import { Session, Bootcamp } from '@/types';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusBadge } from '@/components/common/StatusBadge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -57,7 +63,7 @@ export default function InstructorSessions() {
     windowMinutes: number;
     expiresAt?: string;
   } | null>(null);
-  const [openingPin, setOpeningPin] = useState(false);
+  const [openingSessionId, setOpeningSessionId] = useState<string | null>(null);
 
   useEffect(() => {
     loadSessions();
@@ -85,24 +91,15 @@ export default function InstructorSessions() {
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!sessionForm.title.trim()) {
-      toast.error('Session title is required');
-      return;
-    }
-    if (!sessionForm.bootcampId) {
-      toast.error('Please select a target bootcamp');
+    const validation = buildSessionProposalPayload(sessionForm);
+    if (!validation.ok || !validation.payload) {
+      toast.error(validation.error || 'Please verify your session details');
       return;
     }
 
     setCreating(true);
     try {
-      await sessionsService.createSession({
-        ...sessionForm,
-        title: sessionForm.title.trim(),
-        description: sessionForm.description.trim() || undefined,
-        location: sessionForm.location.trim() || undefined,
-        date: sessionForm.date || new Date().toISOString().split('T')[0],
-      });
+      await sessionsService.createSession(validation.payload);
 
       toast.success('Session created successfully!');
       setCreateModalOpen(false);
@@ -116,36 +113,65 @@ export default function InstructorSessions() {
         location: '',
       });
       loadSessions();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to create session');
+    } catch (err: unknown) {
+      toast.error(sanitizeApiErrorMessage(err, 'Failed to create session'));
     } finally {
       setCreating(false);
     }
   };
 
   const handleOpenAttendancePin = async (session: Session) => {
-    setOpeningPin(true);
+    setOpeningSessionId(session.id);
     try {
       const res: any = await attendanceService.openWindow({
         sessionId: session.id,
         windowMinutes: 15,
       });
 
-      const pin = res.code || res.data?.code || res.data?.attendanceCode?.code || 'PIN-ACTIVE';
+      const payload = res?.data ?? res;
+      const pin = payload?.code || payload?.attendanceCode?.code || 'PIN-ACTIVE';
+      const windowMinutes = payload?.windowMinutes || 15;
+      const expiresAt =
+        payload?.expiresAt || new Date(Date.now() + windowMinutes * 60 * 1000).toISOString();
+      const openedAt = payload?.openedAt || new Date().toISOString();
+
+      setSessions((prev) =>
+        prev.map((item) =>
+          item.id === session.id
+            ? {
+                ...item,
+                attendanceCode: {
+                  id: payload?.id || item.attendanceCode?.id || `pin-${session.id}`,
+                  sessionId: session.id,
+                  code: pin,
+                  windowMinutes,
+                  openedAt,
+                  expiresAt,
+                },
+              }
+            : item
+        )
+      );
+
       setActivePinData({
         code: pin,
         sessionTitle: session.title,
-        windowMinutes: 15,
-        expiresAt: res.expiresAt || res.data?.expiresAt,
+        windowMinutes,
+        expiresAt,
       });
       setPinModalOpen(true);
       toast.success(`Attendance window opened for "${session.title}"!`);
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to open attendance window');
+    } catch (err: unknown) {
+      toast.error(sanitizeApiErrorMessage(err, 'Failed to open attendance window'));
     } finally {
-      setOpeningPin(false);
+      setOpeningSessionId(null);
     }
   };
+
+  const now = new Date();
+  const todayDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
 
   const visibleSessions =
     selectedBootcampId === 'ALL'
@@ -202,7 +228,7 @@ export default function InstructorSessions() {
         </div>
       ) : visibleSessions.length === 0 ? (
         <EmptyState
-          icon={<FolderKanban className="h-10 w-10" />}
+          icon={<CalendarDays className="h-10 w-10" />}
           title="No Sessions Scheduled"
           description="No sessions found for your assigned bootcamp selection."
           action={{
@@ -212,55 +238,99 @@ export default function InstructorSessions() {
         />
       ) : (
         <div className="space-y-3">
-          {visibleSessions.map((sess) => (
-            <Card key={sess.id} className="border-[var(--border)] shadow-xs">
-              <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-[var(--foreground)]">{sess.title}</span>
-                    <StatusBadge status={sess.status} />
-                  </div>
+          {visibleSessions.map((sess) => {
+            const isApproved = String(sess.status).toUpperCase() === 'APPROVED';
+            const pinState = getSessionPinState(sess.attendanceCode);
+            const timeRange = formatSessionTimeRange(sess.startTime, sess.endTime);
 
-                  {sess.description && (
-                    <p className="text-xs text-[var(--muted-foreground)] line-clamp-1">
-                      {sess.description}
-                    </p>
-                  )}
-
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--muted-foreground)] pt-1">
-                    <div className="flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5" />
-                      <span>{sess.date ? new Date(sess.date).toLocaleDateString() : 'TBA'}</span>
+            return (
+              <Card key={sess.id} className="border-[var(--border)] shadow-xs">
+                <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-sm text-[var(--foreground)]">{sess.title}</span>
+                      <StatusBadge status={sess.status} />
                     </div>
-                    {sess.startTime && (
-                      <div className="flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" />
-                        <span>{sess.startTime} {sess.endTime ? `— ${sess.endTime}` : ''}</span>
-                      </div>
-                    )}
-                    {sess.location && (
-                      <div className="flex items-center gap-1">
-                        <MapPin className="h-3.5 w-3.5" />
-                        <span>{sess.location}</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
 
-                <div className="flex items-center gap-2 self-start sm:self-center">
-                  <Button
-                    size="sm"
-                    className="h-8 text-xs"
-                    onClick={() => handleOpenAttendancePin(sess)}
-                    disabled={openingPin}
-                  >
-                    <KeyRound className="mr-1.5 h-3.5 w-3.5" />
-                    Open Attendance PIN
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                    {sess.description && (
+                      <p className="text-xs text-[var(--muted-foreground)] line-clamp-1">
+                        {sess.description}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--muted-foreground)] pt-1">
+                      <div className="flex items-center gap-1">
+                        <Calendar className="h-3.5 w-3.5" />
+                        <span>{formatSessionDate(sess.startTime, sess.date)}</span>
+                      </div>
+                      {timeRange && (
+                        <div className="flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5" />
+                          <span>{timeRange}</span>
+                        </div>
+                      )}
+                      {sess.location && (
+                        <div className="flex items-center gap-1">
+                          <MapPin className="h-3.5 w-3.5" />
+                          <span>{sess.location}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {isApproved && (
+                    <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                      {pinState.status === 'ACTIVE' ? (
+                        <div className="flex items-center gap-2 rounded-lg border border-[var(--primary)]/30 bg-[var(--accent)] px-3 py-1.5 text-xs">
+                          <span className="font-semibold text-[var(--foreground)]">
+                            PIN:{' '}
+                            <span className="font-mono font-bold tracking-wider text-[var(--primary)]">
+                              {pinState.code}
+                            </span>
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 px-1.5 text-xs"
+                            aria-label={`Copy PIN ${pinState.code}`}
+                            onClick={() => {
+                              navigator.clipboard.writeText(pinState.code);
+                              toast.success('PIN code copied to clipboard');
+                            }}
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+                          <span className="text-[11px] text-[var(--muted-foreground)]">
+                            Expires{' '}
+                            {new Date(pinState.expiresAt).toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        </div>
+                      ) : (
+                        <>
+                          {pinState.status === 'EXPIRED' && (
+                            <Badge variant="warning">Expired</Badge>
+                          )}
+                          <Button
+                            size="sm"
+                            className="h-8 text-xs"
+                            onClick={() => handleOpenAttendancePin(sess)}
+                            disabled={openingSessionId === sess.id}
+                          >
+                            <KeyRound className="mr-1.5 h-3.5 w-3.5" />
+                            {pinState.status === 'EXPIRED' ? 'Reopen PIN' : 'Open Attendance PIN'}
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -310,6 +380,7 @@ export default function InstructorSessions() {
             <FormField label="Date" required>
               <Input
                 type="date"
+                min={todayDateStr}
                 value={sessionForm.date}
                 onChange={(e) => setSessionForm({ ...sessionForm, date: e.target.value })}
                 disabled={creating}
@@ -327,7 +398,7 @@ export default function InstructorSessions() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <FormField label="Start Time">
+            <FormField label="Start Time" required>
               <Input
                 type="time"
                 value={sessionForm.startTime}
@@ -335,7 +406,7 @@ export default function InstructorSessions() {
                 disabled={creating}
               />
             </FormField>
-            <FormField label="End Time">
+            <FormField label="End Time" required>
               <Input
                 type="time"
                 value={sessionForm.endTime}
