@@ -317,31 +317,106 @@ export const updateWeights = async (id, weights) => {
   });
 };
 
-export const screenApplicantAction = async (enrollmentId, decision, adminId, reason) => {
-  const enrollment = await prisma.enrollment.findUnique({ where: { id: enrollmentId } });
-  if (!enrollment) throw buildError("Enrollment not found.", 404);
+/**
+ * Screens an APPLICANT enrollment inside a transaction, grants a BOOTCAMP-scoped
+ * STUDENT role assignment on acceptance (preserving GUEST), assigns empty department,
+ * and creates an in-app Notification.
+ */
+export const screenApplicantAction = async (
+  enrollmentId,
+  decision,
+  adminId,
+  reason,
+  options = {}
+) => {
+  const { bootcampId, prisma: db = prisma } = options;
 
-  // Map to screening domain model
-  const screened = screenApplicant({
-    enrollment: {
-      ...enrollment,
-      status: enrollment.status === "APPLICANT" ? "APPLIED" : enrollment.status,
-    },
-    decision,
-    adminId,
-    reason,
-  });
+  return await db.$transaction(async (tx) => {
+    const enrollment = await tx.enrollment.findUnique({
+      where: { id: enrollmentId },
+      include: { user: true, bootcamp: true },
+    });
+    if (!enrollment) throw buildError("Enrollment not found.", 404);
 
-  const nextStatus = screened.status === "ENROLLED" ? "STUDENT" : "APPLICANT_REJECTED";
+    if (bootcampId && enrollment.bootcampId !== bootcampId) {
+      throw buildError("Enrollment does not belong to this bootcamp.", 400);
+    }
 
-  return await prisma.enrollment.update({
-    where: { id: enrollmentId },
-    data: {
-      status: nextStatus,
-    },
-    include: {
-      user: true,
-      bootcamp: true,
-    },
+    if (enrollment.status !== "APPLICANT") {
+      throw buildError("Only APPLICANT enrollments can be screened.", 400);
+    }
+
+    const screened = screenApplicant({
+      enrollment: {
+        ...enrollment,
+        status: "APPLIED",
+      },
+      decision,
+      adminId,
+      reason,
+    });
+
+    const isAccepted = screened.status === "ENROLLED";
+    const nextStatus = isAccepted ? "STUDENT" : "APPLICANT_REJECTED";
+
+    const updatedEnrollment = await tx.enrollment.update({
+      where: { id: enrollmentId },
+      data: {
+        status: nextStatus,
+      },
+      include: {
+        user: true,
+        bootcamp: true,
+      },
+    });
+
+    if (isAccepted) {
+      await tx.userRoleAssignment.upsert({
+        where: {
+          userId_role_scopeType_scopeId: {
+            userId: enrollment.userId,
+            role: "STUDENT",
+            scopeType: "BOOTCAMP",
+            scopeId: enrollment.bootcampId,
+          },
+        },
+        update: {},
+        create: {
+          userId: enrollment.userId,
+          role: "STUDENT",
+          scopeType: "BOOTCAMP",
+          scopeId: enrollment.bootcampId,
+        },
+      });
+
+      const divisionId = enrollment.bootcamp?.divisionId;
+      if (divisionId && !enrollment.user?.department) {
+        await tx.user.update({
+          where: { id: enrollment.userId },
+          data: { department: divisionId },
+        });
+      }
+    }
+
+    const bootcampTitle = enrollment.bootcamp?.title || "the Bootcamp";
+    await tx.notification.create({
+      data: {
+        userId: enrollment.userId,
+        channel: "IN_APP",
+        eventType: isAccepted ? "APPLICATION_ACCEPTED" : "APPLICATION_REJECTED",
+        title: isAccepted ? "Application Accepted" : "Application Update",
+        body: isAccepted
+          ? `Congratulations! You have been admitted as a Student to ${bootcampTitle}.`
+          : `Your application to ${bootcampTitle} was not accepted.${reason ? ` Reason: ${reason}` : ""}`,
+        metadata: {
+          bootcampId: enrollment.bootcampId,
+          enrollmentId: enrollment.id,
+          decision,
+          ...(reason ? { reason } : {}),
+        },
+      },
+    });
+
+    return updatedEnrollment;
   });
 };

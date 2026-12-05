@@ -60,6 +60,36 @@ const getHighestRole = (roles: string[] = []): string | null => {
   return ROLE_PRIORITY.find((p) => normalized.includes(p)) || roles[0] || null;
 };
 
+/**
+ * Validates activeRole against user.roles and auto-promotes a stored GUEST
+ * activeRole to STUDENT once STUDENT is present in user.roles.
+ */
+const resolveActiveRole = (currentActiveRole: string | null, roles: string[] = []): string | null => {
+  const normalizedRoles = roles.map((r) => r.toUpperCase());
+  if (normalizedRoles.length === 0) return null;
+
+  const current = currentActiveRole ? currentActiveRole.toUpperCase() : null;
+  if (!current || !normalizedRoles.includes(current)) {
+    return getHighestRole(normalizedRoles);
+  }
+
+  if (current === 'GUEST' && normalizedRoles.includes('STUDENT')) {
+    return 'STUDENT';
+  }
+
+  return current;
+};
+
+const syncActiveRole = (state: AuthState, roles: string[] = []): void => {
+  const resolved = resolveActiveRole(state.activeRole, roles);
+  state.activeRole = resolved;
+  if (resolved) {
+    setStorageItem('activeRole', resolved);
+  } else {
+    removeStorageItem('activeRole');
+  }
+};
+
 export const login = createAsyncThunk(
   'auth/login',
   async (credentials: { email: string; password: string }, { rejectWithValue }) => {
@@ -132,6 +162,10 @@ const authSlice = createSlice({
   reducers: {
     setActiveRole: (state, action: PayloadAction<string>) => {
       const roleUpper = action.payload.toUpperCase();
+      const userRoles = (state.user?.roles || []).map((r) => r.toUpperCase());
+      if (userRoles.length > 0 && !userRoles.includes(roleUpper)) {
+        return;
+      }
       state.activeRole = roleUpper;
       setStorageItem('activeRole', roleUpper);
     },
@@ -162,11 +196,7 @@ const authSlice = createSlice({
           state.user = user;
           state.token = accessToken;
           setAccessToken(accessToken);
-
-          if (!state.activeRole) {
-            state.activeRole = getHighestRole(user.roles);
-            if (state.activeRole) setStorageItem('activeRole', state.activeRole);
-          }
+          syncActiveRole(state, user.roles);
         }
       })
       .addCase(login.rejected, (state, action) => {
@@ -189,11 +219,7 @@ const authSlice = createSlice({
           state.user = user;
           state.token = accessToken;
           setAccessToken(accessToken);
-
-          if (!state.activeRole) {
-            state.activeRole = getHighestRole(user.roles);
-            if (state.activeRole) setStorageItem('activeRole', state.activeRole);
-          }
+          syncActiveRole(state, user.roles);
         }
       })
       .addCase(register.rejected, (state, action) => {
@@ -211,10 +237,7 @@ const authSlice = createSlice({
           state.user = user;
           state.token = accessToken || state.token;
           state.isAuthenticated = true;
-          if (!state.activeRole && user.roles) {
-            state.activeRole = getHighestRole(user.roles);
-            if (state.activeRole) setStorageItem('activeRole', state.activeRole);
-          }
+          syncActiveRole(state, user.roles);
         } else {
           state.isAuthenticated = false;
           state.user = null;
@@ -240,6 +263,7 @@ const authSlice = createSlice({
         state.activeRole = null;
         state.isInitializing = false;
         setAccessToken(null);
+        removeStorageItem('activeRole');
       })
       // Update Profile
       .addCase(updateProfile.fulfilled, (state, action) => {

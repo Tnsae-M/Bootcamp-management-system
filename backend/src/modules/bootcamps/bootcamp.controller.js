@@ -115,15 +115,38 @@ export const getBootcampsByDivision = async (req, res, next) => {
   }
 };
 
+const LEGACY_STATUS_TO_DECISION = {
+  STUDENT: "ACCEPT",
+  APPLICANT_REJECTED: "REJECT",
+};
+
+/**
+ * Normalizes canonical `{ enrollmentId, decision, reason }` and legacy
+ * `{ enrollmentId, status, note }` screening payloads.
+ */
+export const normalizeScreenPayload = (body = {}) => {
+  const { enrollmentId, decision, status, reason, note } = body;
+  const normalizedStatus = status ? String(status).trim().toUpperCase() : "";
+  const normalizedDecision =
+    decision ?? LEGACY_STATUS_TO_DECISION[normalizedStatus];
+
+  return {
+    enrollmentId,
+    decision: normalizedDecision,
+    reason: reason ?? note,
+  };
+};
+
 export const screenApplicant = async (req, res, next) => {
   try {
-    const { enrollmentId, decision, reason } = req.body;
+    const { enrollmentId, decision, reason } = normalizeScreenPayload(req.body);
     const adminId = req.user.id || req.user.userId;
     const result = await bootcampService.screenApplicantAction(
       enrollmentId,
       decision,
       adminId,
-      reason
+      reason,
+      { bootcampId: req.params.id }
     );
     return res.status(200).json({
       success: true,
