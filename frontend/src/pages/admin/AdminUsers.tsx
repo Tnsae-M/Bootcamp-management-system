@@ -230,7 +230,6 @@ export default function AdminUsers() {
     <div className="space-y-6">
       <PageHeader
         title="User Access & Role Governance"
-        description="Audit student accounts, provision instructor rights, and execute mediated credential resets"
       />
 
       {/* Filter and Search */}

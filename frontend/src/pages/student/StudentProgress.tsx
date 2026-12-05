@@ -84,7 +84,6 @@ export default function StudentProgress() {
     <div className="space-y-6">
       <PageHeader
         title="Induction Progress & Analytics"
-        description="Transparent multi-signal evaluation tracking attendance integrity, task rigor, and capstone delivery"
       />
 
       {loading ? (
@@ -122,7 +121,7 @@ export default function StudentProgress() {
           )}
 
           {/* Overall Induction Status Card */}
-          <Card className="border-[var(--border)] shadow-xs overflow-hidden">
+          <Card className="overflow-hidden">
             <div className="bg-gradient-to-r from-blue-600/10 via-indigo-600/10 to-transparent p-6 border-b border-[var(--border)]">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
@@ -184,7 +183,7 @@ export default function StudentProgress() {
           {/* 4 Signals Breakdown */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Signal 1: Attendance */}
-            <Card className="border-[var(--border)] shadow-xs">
+            <Card>
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
                   <span>Attendance Signal</span>
@@ -208,7 +207,7 @@ export default function StudentProgress() {
             </Card>
 
             {/* Signal 2: Tasks Completion */}
-            <Card className="border-[var(--border)] shadow-xs">
+            <Card>
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
                   <span>Task Completion</span>
@@ -232,7 +231,7 @@ export default function StudentProgress() {
             </Card>
 
             {/* Signal 3: Grading Mastery */}
-            <Card className="border-[var(--border)] shadow-xs">
+            <Card>
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
                   <span>Grading Mastery</span>
@@ -256,7 +255,7 @@ export default function StudentProgress() {
             </Card>
 
             {/* Signal 4: Peer & Milestones */}
-            <Card className="border-[var(--border)] shadow-xs">
+            <Card>
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
                   <span>Group Milestones</span>

@@ -200,7 +200,6 @@ export default function StudentSessions() {
     <div className="space-y-6">
       <PageHeader
         title="Sessions & Attendance"
-        description="View scheduled lectures, lab workshops, and verify your physical/online presence"
         action={
           <Link
             to="/dashboard/student/bootcamps"
@@ -213,7 +212,7 @@ export default function StudentSessions() {
       />
 
       {/* Session-Scoped Attendance PIN Card */}
-      <Card className="border-[var(--border)] shadow-xs">
+      <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center gap-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)]">
@@ -342,7 +341,7 @@ export default function StudentSessions() {
               const isApproved = statusUpper === 'APPROVED';
 
               return (
-                <Card key={sess.id} className="border-[var(--border)] shadow-xs">
+                <Card key={sess.id}>
                   <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">

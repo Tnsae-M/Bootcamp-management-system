@@ -119,11 +119,10 @@ export default function GuestProfile() {
     <div className="space-y-6">
       <PageHeader
         title="My Profile"
-        description="View and update your personal details and university affiliation"
       />
 
       <div className="max-w-3xl">
-        <Card className="border-[var(--border)] shadow-xs">
+        <Card>
           <CardHeader className="pb-4">
             <div className="flex items-center gap-3">
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--primary)] text-lg font-bold text-[var(--primary-foreground)]">

@@ -48,7 +48,6 @@ export default function StudentResources() {
     <div className="space-y-6">
       <PageHeader
         title="Learning Resources"
-        description="Curated lecture slides, lab writeups, starter code repositories, and reference documents"
       />
 
       <div className="relative w-full sm:w-80">
@@ -84,7 +83,7 @@ export default function StudentResources() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((res) => (
-            <Card key={res.id} className="flex flex-col justify-between border-[var(--border)] shadow-xs">
+            <Card key={res.id} className="flex flex-col justify-between">
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)]">

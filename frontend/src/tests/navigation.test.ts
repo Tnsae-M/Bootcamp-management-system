@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { getNavForRole, getDashboardRoot, roleDashboardRoot } from '../config/navigation';
+import {
+  getNavForRole,
+  getDashboardRoot,
+  getNotificationsRoute,
+  roleDashboardRoot,
+} from '../config/navigation';
 
 describe('Navigation Seam - getNavForRole', () => {
   it('returns admin navigation structure for SUPER_ADMIN', () => {
@@ -65,6 +70,22 @@ describe('Navigation Seam - getDashboardRoot', () => {
   it('falls back to guest dashboard when role is undefined or invalid', () => {
     expect(getDashboardRoot(undefined)).toBe('/dashboard/guest');
     expect(getDashboardRoot('UNKNOWN_ROLE')).toBe('/dashboard/guest');
+  });
+});
+
+describe('Navigation Seam - getNotificationsRoute', () => {
+  it('resolves role-scoped notification routes for each canonical role', () => {
+    expect(getNotificationsRoute('SUPER_ADMIN')).toBe('/dashboard/admin/notifications');
+    expect(getNotificationsRoute('DIVISION_ADMIN')).toBe('/dashboard/admin/notifications');
+    expect(getNotificationsRoute('INSTRUCTOR')).toBe('/dashboard/instructor/notifications');
+    expect(getNotificationsRoute('STUDENT')).toBe('/dashboard/student/notifications');
+    expect(getNotificationsRoute('GUEST')).toBe('/dashboard/guest/applications');
+  });
+
+  it('falls back to guest applications when role is missing or unknown', () => {
+    expect(getNotificationsRoute(null)).toBe('/dashboard/guest/applications');
+    expect(getNotificationsRoute(undefined)).toBe('/dashboard/guest/applications');
+    expect(getNotificationsRoute('UNKNOWN')).toBe('/dashboard/guest/applications');
   });
 });
 

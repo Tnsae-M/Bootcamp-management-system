@@ -183,6 +183,18 @@ export default function App() {
           <Route path="profile"      element={<GuestProfile />} />
         </Route>
 
+        {/* Shared authenticated profile */}
+        <Route
+          path="/dashboard/profile"
+          element={
+            <ProtectedRoute>
+              <DashboardLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<GuestProfile />} />
+        </Route>
+
         {/* 404 */}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

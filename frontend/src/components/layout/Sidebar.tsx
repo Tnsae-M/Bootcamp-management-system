@@ -34,8 +34,8 @@ function NavItemRow({
         cn(
           'group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200',
           isActive
-            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] shadow-xs'
-            : 'text-[var(--muted-foreground)] hover:bg-[var(--surface-alt)] hover:text-[var(--foreground)]',
+            ? 'bg-[var(--surface-alt)] text-[var(--foreground)] font-semibold'
+            : 'text-[var(--muted-foreground)] hover:bg-[var(--surface-alt)]/60 hover:text-[var(--foreground)]',
           collapsed && 'justify-center px-2'
         )
       }
@@ -64,7 +64,7 @@ function SidebarContent({
       {/* Logo */}
       <div
         className={cn(
-          'flex h-16 items-center border-b border-[var(--border)] px-4 shrink-0',
+          'flex h-[72px] items-center border-b border-[var(--border)] px-4 shrink-0',
           collapsed && 'justify-center px-2'
         )}
       >

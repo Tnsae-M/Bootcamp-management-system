@@ -86,7 +86,6 @@ export default function AdminEnrollments() {
     <div className="space-y-6">
       <PageHeader
         title="Applicant Screening & Admissions"
-        description="Review prospective candidate applications, evaluate motivation statements, and admit students"
       />
 
       {/* Bootcamp Filter Dropdown */}

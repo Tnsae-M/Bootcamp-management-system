@@ -46,7 +46,6 @@ export default function StudentBootcamps() {
     <div className="space-y-6">
       <PageHeader
         title="My Enrolled Bootcamps"
-        description="Active specialization cohorts you are currently undertaking at CSEC-ASTU"
       />
 
       {loading ? (
@@ -75,7 +74,7 @@ export default function StudentBootcamps() {
           {enrollments.map((enr) => {
             const bc = enr.bootcamp;
             return (
-              <Card key={enr.id} className="flex flex-col justify-between border-[var(--border)] shadow-xs">
+              <Card key={enr.id} className="flex flex-col justify-between">
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between gap-2 mb-2">
                     {bc?.division?.name && (

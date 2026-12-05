@@ -98,7 +98,7 @@ export default function InstructorDashboard() {
     <div className="space-y-6">
       <PageHeader
         title="Instructor Teaching Hub"
-        description="Deliver curricula, manage time-sensitive attendance PINs, and review lab submissions"
+        description="Manage your sessions, tasks, and student submissions."
         action={
           <div className="flex items-center gap-2">
             <Button size="sm" onClick={() => navigate('/dashboard/instructor/sessions')}>
@@ -119,7 +119,7 @@ export default function InstructorDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Sessions Section */}
         <div className="lg:col-span-6">
-          <Card className="border-[var(--border)] shadow-xs h-full flex flex-col justify-between">
+          <Card className="h-full flex flex-col justify-between">
             <CardHeader className="pb-3 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-base font-bold">Session Delivery & Attendance</CardTitle>
@@ -197,7 +197,7 @@ export default function InstructorDashboard() {
 
         {/* Submissions Pending Grading */}
         <div className="lg:col-span-6">
-          <Card className="border-[var(--border)] shadow-xs h-full flex flex-col justify-between">
+          <Card className="h-full flex flex-col justify-between">
             <CardHeader className="pb-3 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-base font-bold">Grading Queue</CardTitle>

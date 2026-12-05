@@ -156,7 +156,6 @@ export default function InstructorSessions() {
     <div className="space-y-6">
       <PageHeader
         title="Session Delivery & Curriculum"
-        description="Schedule live workshops, open dynamic attendance windows, and oversee session completion"
         action={
           <Button size="sm" onClick={() => setCreateModalOpen(true)}>
             <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -213,7 +212,7 @@ export default function InstructorSessions() {
       ) : (
         <div className="space-y-3">
           {visibleSessions.map((sess) => (
-            <Card key={sess.id} className="border-[var(--border)] shadow-xs">
+            <Card key={sess.id}>
               <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">

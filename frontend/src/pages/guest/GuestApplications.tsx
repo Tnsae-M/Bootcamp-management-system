@@ -75,7 +75,6 @@ export default function GuestApplications() {
     <div className="space-y-6">
       <PageHeader
         title="My Applications"
-        description="Monitor the status of your bootcamp enrollments and screening outcomes"
         action={
           <Button size="sm" onClick={() => navigate('/dashboard/guest')}>
             Explore More Bootcamps
@@ -115,7 +114,7 @@ export default function GuestApplications() {
             const StatusIcon = helper.icon;
 
             return (
-              <Card key={app.id} className="border-[var(--border)] shadow-xs">
+              <Card key={app.id}>
                 <CardHeader className="pb-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>

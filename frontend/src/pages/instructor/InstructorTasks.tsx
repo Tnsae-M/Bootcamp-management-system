@@ -134,7 +134,6 @@ export default function InstructorTasks() {
     <div className="space-y-6">
       <PageHeader
         title="Tasks & Assignments Bank"
-        description="Author problem sets, milestone rubrics, and submission specifications"
         action={
           <Button size="sm" onClick={() => setCreateModalOpen(true)}>
             <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -191,7 +190,7 @@ export default function InstructorTasks() {
       ) : (
         <div className="space-y-3">
           {visibleTasks.map((task) => (
-            <Card key={task.id} className="border-[var(--border)] shadow-xs">
+            <Card key={task.id}>
               <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
