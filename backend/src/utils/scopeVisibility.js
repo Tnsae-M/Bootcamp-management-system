@@ -130,3 +130,103 @@ export const applyBootcampScopeToFilters = (filters = {}, allowedBootcampIds = n
     empty: false,
   };
 };
+
+/**
+ * Resolves administrative division scope for a requesting user, honoring X-Active-Role.
+ * Returns { isSuperAdmin: true, divisionIds: null } for global SUPER_ADMIN access,
+ * or { isSuperAdmin: false, divisionIds: string[] } for DIVISION_ADMIN access.
+ */
+export const resolveAdminDivisionScope = async (
+  user,
+  { activeRole = null, db = prisma } = {}
+) => {
+  if (!user) return { isSuperAdmin: false, divisionIds: [] };
+
+  let assignments = user.roleAssignments || [];
+  const userId = user.id || user.userId;
+
+  if ((!assignments || assignments.length === 0) && userId && db?.userRoleAssignment) {
+    try {
+      assignments = await db.userRoleAssignment.findMany({ where: { userId } });
+    } catch {
+      assignments = [];
+    }
+  }
+
+  const normalizedActive = activeRole ? String(activeRole).trim().toUpperCase() : null;
+  const roles = (user.roles || []).map((r) => String(r).trim().toUpperCase());
+
+  const hasSuperAdmin =
+    assignments.some((a) => a.role === "SUPER_ADMIN") ||
+    roles.includes("SUPER_ADMIN") ||
+    roles.includes("SUPER ADMIN");
+
+  if (
+    hasSuperAdmin &&
+    (!normalizedActive ||
+      normalizedActive === "SUPER_ADMIN" ||
+      normalizedActive === "SUPER ADMIN")
+  ) {
+    return { isSuperAdmin: true, divisionIds: null };
+  }
+
+  const divisionIds = [
+    ...new Set(
+      assignments
+        .filter(
+          (a) => a.role === "DIVISION_ADMIN" && a.scopeType === "DIVISION" && a.scopeId
+        )
+        .map((a) => a.scopeId)
+    ),
+  ];
+
+  return { isSuperAdmin: false, divisionIds };
+};
+
+/**
+ * Resolves all bootcamp IDs belonging to the given division IDs.
+ */
+export const getDivisionBootcampIds = async (divisionIds, db = prisma) => {
+  if (!divisionIds || divisionIds.length === 0 || !db?.bootcamp) {
+    return [];
+  }
+
+  const bootcamps = await db.bootcamp.findMany({
+    where: { divisionId: { in: divisionIds } },
+    select: { id: true },
+  });
+
+  return bootcamps.map((b) => b.id);
+};
+
+/**
+ * Checks whether a target User (with roleAssignments and enrollments loaded)
+ * is affiliated with any of the provided divisionIds.
+ */
+export const isUserInDivisionScope = async (
+  targetUser,
+  divisionIds,
+  db = prisma,
+  precomputedBootcampIds = null
+) => {
+  if (!targetUser || !divisionIds || divisionIds.length === 0) {
+    return false;
+  }
+
+  const divSet = new Set(divisionIds);
+  const bootcampIds =
+    precomputedBootcampIds ?? (await getDivisionBootcampIds(divisionIds, db));
+  const bootcampSet = new Set(bootcampIds);
+
+  const hasRoleAffiliation = (targetUser.roleAssignments || []).some(
+    (a) =>
+      (a.scopeType === "DIVISION" && a.scopeId && divSet.has(a.scopeId)) ||
+      (a.scopeType === "BOOTCAMP" && a.scopeId && bootcampSet.has(a.scopeId))
+  );
+
+  if (hasRoleAffiliation) return true;
+
+  return (targetUser.enrollments || []).some(
+    (e) => e.bootcampId && bootcampSet.has(e.bootcampId)
+  );
+};

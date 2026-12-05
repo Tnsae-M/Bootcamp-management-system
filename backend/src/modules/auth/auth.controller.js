@@ -7,6 +7,10 @@ import {
 } from "./auth.service.js";
 import prisma from "../../config/prisma.js";
 import bcrypt from "bcrypt";
+import {
+  resolveAdminDivisionScope,
+  isUserInDivisionScope,
+} from "../../utils/scopeVisibility.js";
 
 const REFRESH_COOKIE_OPTIONS = {
   httpOnly: true,
@@ -205,16 +209,46 @@ export const changePasswordController = async (req, res, next) => {
   }
 };
 
-export const adminResetPasswordController = async (req, res, next) => {
+export const adminResetPasswordController = async (req, res, next, deps = {}) => {
   try {
+    const db = deps.prisma || prisma;
     const { userId } = req.params;
     const { newPassword } = req.body;
     if (!newPassword) {
       return res.status(400).json({ success: false, message: "New password is required" });
     }
 
+    const adminScope = await resolveAdminDivisionScope(req.user, {
+      activeRole: req.headers?.["x-active-role"],
+      db,
+    });
+
+    const targetUser = await db.user.findUnique({
+      where: { id: userId },
+      include: {
+        roleAssignments: true,
+        enrollments: { select: { bootcampId: true } },
+      },
+    });
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    if (!adminScope.isSuperAdmin) {
+      const affiliated = await isUserInDivisionScope(
+        targetUser,
+        adminScope.divisionIds,
+        db
+      );
+      if (!affiliated) {
+        const err = new Error("Access denied: User does not belong to your division");
+        err.statusCode = 403;
+        return next(err);
+      }
+    }
+
     const newHash = await bcrypt.hash(newPassword, 10);
-    await prisma.user.update({
+    await db.user.update({
       where: { id: userId },
       data: { passwordHash: newHash },
     });

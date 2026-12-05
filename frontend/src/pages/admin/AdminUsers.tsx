@@ -12,6 +12,12 @@ import { toast } from 'sonner';
 import { usersService } from '@/services/users.service';
 import { divisionsService } from '@/services/divisions.service';
 import { bootcampsService } from '@/services/bootcamps.service';
+import { useAppSelector } from '@/app/hooks';
+import {
+  getAdminDivisionIds,
+  filterAdminBootcamps,
+  canDivisionAdminManageAssignment,
+} from '@/utils/scope';
 import { User, Division, Bootcamp, UserRoleAssignment, ScopeType } from '@/types';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -37,12 +43,18 @@ const getRequiredScopeType = (role: string): ScopeType => {
 };
 
 export default function AdminUsers() {
+  const { user: currentUser, activeRole } = useAppSelector((state) => state.auth);
   const [users, setUsers] = useState<User[]>([]);
   const [divisions, setDivisions] = useState<Division[]>([]);
   const [bootcamps, setBootcamps] = useState<Bootcamp[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
+
+  const isSuperAdminActive = getAdminDivisionIds(currentUser, activeRole) === null;
+  const managedBootcamps = filterAdminBootcamps(bootcamps, currentUser, activeRole);
+  const managedBootcampIds = new Set(managedBootcamps.map((b) => b.id));
+  const assignableRoles = isSuperAdminActive ? AVAILABLE_ROLES : ['INSTRUCTOR', 'STUDENT'];
 
   // Scoped Roles Modal (ADR-0005 / ADR-0017)
   const [roleModalOpen, setRoleModalOpen] = useState(false);
@@ -96,7 +108,7 @@ export default function AdminUsers() {
     if (reqScope === 'DIVISION') {
       setDraftScopeId(divisions[0]?.id || '');
     } else if (reqScope === 'BOOTCAMP') {
-      setDraftScopeId(bootcamps[0]?.id || '');
+      setDraftScopeId(managedBootcamps[0]?.id || '');
     } else {
       setDraftScopeId('');
     }
@@ -123,7 +135,7 @@ export default function AdminUsers() {
       );
     }
     setDraftRole('INSTRUCTOR');
-    setDraftScopeId(bootcamps[0]?.id || '');
+    setDraftScopeId(managedBootcamps[0]?.id || '');
     setRoleModalOpen(true);
   };
 
@@ -391,16 +403,22 @@ export default function AdminUsers() {
                         </strong>
                       </span>
                     </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 w-6 p-0 text-red-500 hover:text-red-600"
-                      onClick={() => handleRemoveAssignment(idx)}
-                      aria-label="Remove role assignment"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    {canDivisionAdminManageAssignment(
+                      assignment,
+                      managedBootcampIds,
+                      isSuperAdminActive
+                    ) && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 w-6 p-0 text-red-500 hover:text-red-600"
+                        onClick={() => handleRemoveAssignment(idx)}
+                        aria-label="Remove role assignment"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -421,7 +439,7 @@ export default function AdminUsers() {
                   }}
                   className="w-full rounded-md border border-[var(--input)] bg-[var(--background)] px-2.5 py-2 text-xs text-[var(--foreground)]"
                 >
-                  {AVAILABLE_ROLES.map((r) => (
+                  {assignableRoles.map((r) => (
                     <option key={r} value={r}>
                       {r.replace(/_/g, ' ')}
                     </option>
@@ -452,7 +470,7 @@ export default function AdminUsers() {
                     className="w-full rounded-md border border-[var(--input)] bg-[var(--background)] px-2.5 py-2 text-xs text-[var(--foreground)]"
                   >
                     <option value="">Select bootcamp...</option>
-                    {bootcamps.map((b) => (
+                    {managedBootcamps.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.title || b.name}
                       </option>
