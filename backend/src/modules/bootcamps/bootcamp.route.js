@@ -9,14 +9,23 @@ import {
   updateWeights,
   screenApplicant,
 } from "./bootcamp.controller.js";
-import { authGuard } from "../../middleware/role.guard.js";
+import { authGuard, optionalAuth } from "../../middleware/role.guard.js";
 import { scopeGuard } from "../../middleware/scope.guard.js";
 import prisma from "../../config/prisma.js";
 
 const router = Router();
 
-// Public: Guests can browse open bootcamps
-router.get("/", getBootcamps);
+// Public: Guests can browse open bootcamps; managed scope requires authentication
+router.get(
+  "/",
+  (req, res, next) => {
+    if (req.query?.scope === "managed") {
+      return authGuard(req, res, next);
+    }
+    return optionalAuth(req, res, next);
+  },
+  getBootcamps
+);
 router.get("/:id", getBootcampById);
 
 // Create bootcamp: Requires DIVISION_ADMIN for target division

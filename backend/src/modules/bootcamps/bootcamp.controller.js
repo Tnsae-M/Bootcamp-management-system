@@ -27,7 +27,18 @@ export const getBootcamps = async (req, res, next) => {
     if (req.query.status) filters.status = req.query.status;
     if (req.query.divisionId) filters.divisionId = req.query.divisionId;
 
-    const bootcamps = await bootcampService.getBootcamps(filters);
+    const scope = req.query.scope;
+    if (scope === "managed" && !req.user) {
+      const err = new Error("Authentication required");
+      err.status = 401;
+      return next(err);
+    }
+
+    const bootcamps = await bootcampService.getBootcamps(filters, {
+      scope,
+      user: req.user,
+      activeRole: req.headers?.["x-active-role"],
+    });
     return res.status(200).json({
       success: true,
       data: bootcamps,

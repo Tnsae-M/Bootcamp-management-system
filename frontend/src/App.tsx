@@ -113,21 +113,35 @@ export default function App() {
         />
 
         {/* Admin portal */}
-        <Route
-          path="/dashboard/admin"
-          element={
-            <ProtectedRoute>
-              <DashboardLayout />
-            </ProtectedRoute>
-          }
-        >
+          <Route
+            path="/dashboard/admin"
+            element={
+              <ProtectedRoute requiredRole={['SUPER_ADMIN', 'DIVISION_ADMIN', 'ADMIN']}>
+                <DashboardLayout />
+              </ProtectedRoute>
+            }
+          >
           <Route index element={<AdminDashboard />} />
-          <Route path="divisions"     element={<AdminDivisions />} />
+          <Route
+            path="divisions"
+            element={
+              <ProtectedRoute requiredRole="SUPER_ADMIN">
+                <AdminDivisions />
+              </ProtectedRoute>
+            }
+          />
           <Route path="bootcamps"     element={<AdminBootcamps />} />
           <Route path="users"         element={<AdminUsers />} />
           <Route path="enrollments"   element={<AdminEnrollments />} />
           <Route path="reports"       element={<AdminReports />} />
-          <Route path="audit-log"     element={<AdminAuditLog />} />
+          <Route
+            path="audit-log"
+            element={
+              <ProtectedRoute requiredRole="SUPER_ADMIN">
+                <AdminAuditLog />
+              </ProtectedRoute>
+            }
+          />
           <Route path="notifications" element={<AdminNotifications />} />
         </Route>
 

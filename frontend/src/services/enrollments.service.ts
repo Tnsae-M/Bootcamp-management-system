@@ -15,6 +15,13 @@ export const enrollmentsService = {
     return Array.isArray(data) ? data : data?.enrollments || [];
   },
 
+  getEnrollmentsByDivision: async (divisionId: string, status?: string): Promise<Enrollment[]> => {
+    const params = status ? { status } : {};
+    const res: any = await apiClient.get(`/enrollments/division/${divisionId}`, { params });
+    const data = res.data ?? res;
+    return Array.isArray(data) ? data : data?.enrollments || [];
+  },
+
   createEnrollment: async (payload: {
     bootcampId: string;
     motivation?: string;

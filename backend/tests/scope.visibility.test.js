@@ -8,6 +8,10 @@ import {
 import * as sessionService from "../src/modules/sessions/session.service.js";
 import * as taskService from "../src/modules/tasks/task.service.js";
 import * as reportService from "../src/modules/reports/report.service.js";
+import * as bootcampService from "../src/modules/bootcamps/bootcamp.service.js";
+import * as enrollmentService from "../src/modules/enrollments/enrollment.service.js";
+import bootcampRouter from "../src/modules/bootcamps/bootcamp.route.js";
+import enrollmentRouter from "../src/modules/enrollments/enrollment.routes.js";
 import reportRouter from "../src/modules/reports/report.route.js";
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || "test-secret-scope-vis";
@@ -299,5 +303,167 @@ describe("report.service & report.route - Scoped Division Analytics (Ticket #3)"
       submissionRate: 0,
       inductionReadinessRate: 0,
     });
+  });
+});
+
+describe("bootcamp.service & bootcamp.route - Managed Bootcamp Scoping (Ticket #7)", () => {
+  test("GET /api/bootcamps allows public unauthenticated access without scope=managed, but requires auth (401) when scope=managed", async () => {
+    const getLayer = bootcampRouter.stack.find(
+      (l) => l.route?.path === "/" && l.route.methods.get
+    );
+    expect(getLayer).toBeDefined();
+    const middlewares = getLayer.route.stack.slice(0, -1).map((s) => s.handle);
+
+    // Public unauthenticated request passes middleware without error
+    const publicReq = { headers: {}, query: {} };
+    for (const fn of middlewares) {
+      const err = await new Promise((resolve) => fn(publicReq, {}, (e) => resolve(e)));
+      expect(err).toBeUndefined();
+    }
+
+    // Managed scope without token fails with 401
+    const managedAnonReq = { headers: {}, query: { scope: "managed" } };
+    let managedErr;
+    for (const fn of middlewares) {
+      managedErr = await new Promise((resolve) => fn(managedAnonReq, {}, (e) => resolve(e)));
+      if (managedErr) break;
+    }
+    expect(managedErr).toBeDefined();
+    expect(managedErr.status).toBe(401);
+  });
+
+  test("bootcampService.getBootcamps with scope=managed filters by DIVISION_ADMIN divisionId and blocks cross-division query", async () => {
+    const dualAdmin = {
+      userId: "u-dual",
+      roles: ["SUPER_ADMIN", "DIVISION_ADMIN"],
+      roleAssignments: [
+        { role: "SUPER_ADMIN", scopeType: "GLOBAL", scopeId: null },
+        { role: "DIVISION_ADMIN", scopeType: "DIVISION", scopeId: "div-cyber" },
+      ],
+    };
+
+    const mockDb = {
+      bootcamp: {
+        findMany: vi.fn().mockResolvedValue([{ id: "bc-cyber-1", divisionId: "div-cyber" }]),
+      },
+    };
+
+    // When activeRole is DIVISION_ADMIN, scope=managed filters to div-cyber
+    const divResult = await bootcampService.getBootcamps(
+      {},
+      { scope: "managed", user: dualAdmin, activeRole: "DIVISION_ADMIN", db: mockDb }
+    );
+    expect(divResult).toHaveLength(1);
+    expect(mockDb.bootcamp.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { divisionId: { in: ["div-cyber"] } },
+      })
+    );
+
+    // Querying another division explicitly while scope=managed returns [] without querying
+    mockDb.bootcamp.findMany.mockClear();
+    const crossDiv = await bootcampService.getBootcamps(
+      { divisionId: "div-web" },
+      { scope: "managed", user: dualAdmin, activeRole: "DIVISION_ADMIN", db: mockDb }
+    );
+    expect(crossDiv).toEqual([]);
+    expect(mockDb.bootcamp.findMany).not.toHaveBeenCalled();
+
+    // When activeRole is SUPER_ADMIN, scope=managed returns global bootcamps
+    await bootcampService.getBootcamps(
+      {},
+      { scope: "managed", user: dualAdmin, activeRole: "SUPER_ADMIN", db: mockDb }
+    );
+    expect(mockDb.bootcamp.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {},
+      })
+    );
+  });
+});
+
+describe("enrollment.service & enrollment.routes - Division Enrollments (Ticket #7)", () => {
+  test("GET /api/enrollments/division/:divisionId enforces auth, roleGuard, and DIVISION scopeGuard", async () => {
+    const divLayer = enrollmentRouter.stack.find(
+      (l) => l.route?.path === "/division/:divisionId" && l.route.methods.get
+    );
+    expect(divLayer).toBeDefined();
+    const guards = divLayer.route.stack.slice(0, -1).map((s) => s.handle);
+
+    const runGuards = async (req) => {
+      for (const fn of guards) {
+        const err = await new Promise((resolve) => fn(req, {}, (e) => resolve(e)));
+        if (err) return err;
+      }
+      return undefined;
+    };
+
+    // Student blocked with 403
+    const studentToken = jwt.sign(
+      { userId: "u-stu", roles: ["STUDENT"], roleAssignments: [] },
+      process.env.JWT_SECRET
+    );
+    const stuErr = await runGuards({
+      headers: { authorization: `Bearer ${studentToken}` },
+      params: { divisionId: "div-cyber" },
+    });
+    expect(stuErr).toBeDefined();
+    expect(stuErr.status).toBe(403);
+
+    // Cross-division DIVISION_ADMIN blocked with 403
+    const divAdminToken = jwt.sign(
+      {
+        userId: "u-div",
+        roles: ["DIVISION_ADMIN"],
+        roleAssignments: [{ role: "DIVISION_ADMIN", scopeType: "DIVISION", scopeId: "div-cyber" }],
+      },
+      process.env.JWT_SECRET
+    );
+    const crossErr = await runGuards({
+      headers: { authorization: `Bearer ${divAdminToken}` },
+      params: { divisionId: "div-web" },
+    });
+    expect(crossErr).toBeDefined();
+    expect(crossErr.status).toBe(403);
+
+    // Same-division DIVISION_ADMIN passes all guards
+    const okErr = await runGuards({
+      headers: { authorization: `Bearer ${divAdminToken}` },
+      params: { divisionId: "div-cyber" },
+    });
+    expect(okErr).toBeUndefined();
+  });
+
+  test("enrollmentService.getDivisionEnrollments filters by divisionId and optional status", async () => {
+    const mockDb = {
+      enrollment: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "enr-1",
+            status: "APPLICANT",
+            bootcampId: "bc-cyber-1",
+            user: { id: "u-1", fullName: "Sara" },
+            bootcamp: { id: "bc-cyber-1", title: "Cyber 2026", divisionId: "div-cyber" },
+          },
+        ]),
+      },
+    };
+
+    const result = await enrollmentService.getDivisionEnrollments("div-cyber", "APPLICANT", {
+      prisma: mockDb,
+    });
+    expect(result).toHaveLength(1);
+    expect(mockDb.enrollment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { bootcamp: { divisionId: "div-cyber" }, status: "APPLICANT" },
+      })
+    );
+
+    await enrollmentService.getDivisionEnrollments("div-cyber", undefined, { prisma: mockDb });
+    expect(mockDb.enrollment.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { bootcamp: { divisionId: "div-cyber" } },
+      })
+    );
   });
 });

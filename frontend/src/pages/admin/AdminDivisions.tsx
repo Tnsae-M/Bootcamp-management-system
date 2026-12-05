@@ -10,6 +10,8 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAppSelector } from '@/app/hooks';
+import { getAdminDivisionIds } from '@/utils/scope';
 import { divisionsService } from '@/services/divisions.service';
 import { Division, Bootcamp } from '@/types';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -29,6 +31,9 @@ interface DivisionWithDetails extends Division {
 }
 
 export default function AdminDivisions() {
+  const { user: currentUser, activeRole } = useAppSelector((state) => state.auth);
+  const isSuperAdminActive = getAdminDivisionIds(currentUser, activeRole) === null;
+
   const [divisions, setDivisions] = useState<DivisionWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -168,10 +173,12 @@ export default function AdminDivisions() {
       <PageHeader
         title="Specialization Divisions"
         action={
-          <Button size="sm" onClick={() => setCreateModalOpen(true)}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            Add Division
-          </Button>
+          isSuperAdminActive ? (
+            <Button size="sm" onClick={() => setCreateModalOpen(true)}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              Add Division
+            </Button>
+          ) : undefined
         }
       />
 
@@ -190,10 +197,14 @@ export default function AdminDivisions() {
           icon={<Layers className="h-10 w-10" />}
           title="No Divisions Configured"
           description="Create your initial CSEC-ASTU division tracks (e.g. Competitive Programming, Development)."
-          action={{
-            label: 'Create First Division',
-            onClick: () => setCreateModalOpen(true),
-          }}
+          action={
+            isSuperAdminActive
+              ? {
+                  label: 'Create First Division',
+                  onClick: () => setCreateModalOpen(true),
+                }
+              : undefined
+          }
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -236,24 +247,28 @@ export default function AdminDivisions() {
                   <Eye className="mr-1 h-3.5 w-3.5" />
                   Details
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs px-2"
-                  onClick={() => openEditModal(div)}
-                >
-                  <Edit2 className="mr-1 h-3.5 w-3.5" />
-                  Edit
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs px-2 text-red-500 hover:text-red-600 hover:bg-red-500/10"
-                  onClick={() => handleArchiveDivision(div)}
-                  aria-label={`Archive ${div.name}`}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                {isSuperAdminActive && (
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs px-2"
+                      onClick={() => openEditModal(div)}
+                    >
+                      <Edit2 className="mr-1 h-3.5 w-3.5" />
+                      Edit
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs px-2 text-red-500 hover:text-red-600 hover:bg-red-500/10"
+                      onClick={() => handleArchiveDivision(div)}
+                      aria-label={`Archive ${div.name}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </>
+                )}
               </CardFooter>
             </Card>
           ))}

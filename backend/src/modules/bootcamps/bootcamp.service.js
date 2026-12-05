@@ -1,5 +1,6 @@
 // Bootcamps Service - BMS Core Domain Logic
 import prisma from "../../config/prisma.js";
+import { resolveAdminDivisionScope } from "../../utils/scopeVisibility.js";
 
 export const BOOTCAMP_STATUSES = {
   DRAFT: "DRAFT",
@@ -187,9 +188,33 @@ export const createBootcamp = async (divisionId, payload, startDate, endDate, cr
   });
 };
 
-export const getBootcamps = async (filters = {}) => {
-  return await prisma.bootcamp.findMany({
-    where: filters,
+export const getBootcamps = async (filters = {}, options = {}) => {
+  const { scope, user, activeRole, db = prisma } = options;
+  const where = { ...filters };
+
+  if (scope === "managed") {
+    if (!user) {
+      throw buildError("Authentication required.", 401);
+    }
+
+    const adminScope = await resolveAdminDivisionScope(user, { activeRole, db });
+    if (!adminScope.isSuperAdmin) {
+      if (adminScope.divisionIds.length === 0) {
+        return [];
+      }
+
+      if (where.divisionId) {
+        if (!adminScope.divisionIds.includes(where.divisionId)) {
+          return [];
+        }
+      } else {
+        where.divisionId = { in: adminScope.divisionIds };
+      }
+    }
+  }
+
+  return await db.bootcamp.findMany({
+    where,
     include: {
       division: true,
       _count: {
