@@ -13,6 +13,7 @@ import {
 import { toast } from 'sonner';
 import { enrollmentsService } from '@/services/enrollments.service';
 import { progressService } from '@/services/index';
+import { filterActiveStudentEnrollments } from '@/utils/scope';
 import { Enrollment } from '@/types';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -30,6 +31,7 @@ export default function StudentProgress() {
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingProgress, setLoadingProgress] = useState(false);
+  const [progressError, setProgressError] = useState<string | null>(null);
 
   useEffect(() => {
     loadBootcamps();
@@ -39,10 +41,7 @@ export default function StudentProgress() {
     setLoading(true);
     try {
       const list = await enrollmentsService.getMyEnrollments();
-      const valid = list.filter(
-        (e) => e.status?.toUpperCase() === 'STUDENT' || e.status?.toUpperCase() === 'INDUCTED'
-      );
-      const activeList = valid.length > 0 ? valid : list;
+      const activeList = filterActiveStudentEnrollments(list);
       setEnrollments(activeList);
 
       if (activeList.length > 0) {
@@ -59,17 +58,13 @@ export default function StudentProgress() {
 
   const loadProgress = async (bcId: string) => {
     setLoadingProgress(true);
+    setProgressError(null);
     try {
       const data = await progressService.getMyProgress(bcId);
-      setProgress(data);
+      setProgress(data ?? null);
     } catch {
-      // Fallback calculation or empty
-      setProgress({
-        attendanceRate: 85,
-        taskCompletionRate: 90,
-        avgScore: 88,
-        overallProgress: 88,
-      });
+      setProgress(null);
+      setProgressError('Unable to load Weighted Score metrics right now. Please try again.');
     } finally {
       setLoadingProgress(false);
     }
@@ -120,38 +115,60 @@ export default function StudentProgress() {
             </div>
           )}
 
-          {/* Overall Induction Status Card */}
-          <Card className="overflow-hidden">
-            <div className="bg-gradient-to-r from-blue-600/10 via-indigo-600/10 to-transparent p-6 border-b border-[var(--border)]">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--card)] px-2.5 py-0.5 text-xs font-semibold text-[var(--foreground)] border border-[var(--border)] mb-1">
-                    <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                    <span>{bc?.division?.name || 'CSEC Division Track'}</span>
-                  </div>
-                  <h2 className="text-2xl font-bold text-[var(--foreground)]">
-                    {bc?.title || bc?.name || 'Cohort Progression'}
-                  </h2>
-                  <p className="text-xs text-[var(--muted-foreground)]">
-                    Calculated against official division induction criteria threshold (75% minimum)
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="text-right">
-                    <div className="text-3xl font-extrabold text-[var(--foreground)]">
-                      {progress?.overallProgress ?? 0}%
-                    </div>
-                    <div className="text-[11px] font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">
-                      Aggregate Index
-                    </div>
-                  </div>
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] animate-bms-float">
-                    <Award className="h-6 w-6" />
-                  </div>
-                </div>
+          {loadingProgress ? (
+            <div className="space-y-4">
+              <Skeleton className="h-44 w-full" />
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-32 w-full" />
+                ))}
               </div>
             </div>
+          ) : progressError ? (
+            <EmptyState
+              icon={<AlertTriangle className="h-10 w-10 text-amber-500" />}
+              title="Progress Metrics Unavailable"
+              description={progressError}
+              action={{
+                label: 'Retry',
+                onClick: () => loadProgress(selectedBootcampId),
+              }}
+            />
+          ) : !progress ? (
+            <EmptyState
+              icon={<TrendingUp className="h-10 w-10" />}
+              title="No Progress Data Yet"
+              description="Weighted Score metrics will appear once sessions and tasks are evaluated."
+            />
+          ) : (
+            <>
+              {/* Overall Induction Status Card */}
+              <Card className="overflow-hidden">
+                <div className="bg-gradient-to-r from-blue-600/10 via-indigo-600/10 to-transparent p-6 border-b border-[var(--border)]">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--card)] px-2.5 py-0.5 text-xs font-semibold text-[var(--foreground)] border border-[var(--border)] mb-1">
+                        <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                        <span>{bc?.division?.name || 'CSEC Division Track'}</span>
+                      </div>
+                      <h2 className="text-2xl font-bold text-[var(--foreground)]">
+                        {bc?.title || bc?.name || 'Bootcamp Progression'}
+                      </h2>
+                      <p className="text-xs text-[var(--muted-foreground)]">
+                        Calculated against official division induction criteria threshold (75% minimum)
+                      </p>
+                    </div>
+
+                    <div className="text-right">
+                      <div className="text-3xl font-extrabold text-[var(--foreground)]">
+                        {progress.overallProgress ?? 0}%
+                      </div>
+                      <div className="text-[11px] font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">
+                        Aggregate Index
+                      </div>
+                    </div>
+                  </div>
+                </div>
 
             <CardContent className="p-6">
               {isInductionReady ? (
@@ -275,6 +292,8 @@ export default function StudentProgress() {
               </CardContent>
             </Card>
           </div>
+            </>
+          )}
         </div>
       )}
     </div>

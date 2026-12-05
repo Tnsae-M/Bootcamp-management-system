@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { enrollmentsService } from '@/services/enrollments.service';
 import { sessionsService } from '@/services/sessions.service';
 import { tasksService } from '@/services/tasks.service';
+import { filterActiveStudentEnrollments } from '@/utils/scope';
 import { Enrollment, Session, Task } from '@/types';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatGrid, StatItem } from '@/components/common/StatGrid';
@@ -42,14 +43,14 @@ export default function StudentDashboard() {
         tasksService.getTasks().catch(() => []),
       ]);
 
-      // Only count active/accepted enrollments for student
-      const studentEnrollments = enrList.filter(
-        (e) => e.status?.toUpperCase() === 'STUDENT' || e.status?.toUpperCase() === 'INDUCTED'
+      const closedBootcampIds = new Set(
+        enrList
+          .filter((e) => ['COMPLETED', 'ARCHIVED'].includes(String(e.bootcamp?.status || '').toUpperCase()))
+          .map((e) => e.bootcampId)
       );
-
-      setEnrollments(studentEnrollments.length > 0 ? studentEnrollments : enrList);
-      setSessions(sessList.slice(0, 5));
-      setTasks(taskList.slice(0, 5));
+      setEnrollments(filterActiveStudentEnrollments(enrList));
+      setSessions(sessList.filter((s) => !closedBootcampIds.has(s.bootcampId)).slice(0, 5));
+      setTasks(taskList.filter((t) => !closedBootcampIds.has(t.bootcampId)).slice(0, 5));
     } catch {
       toast.error('Failed to load student dashboard metrics');
     } finally {
