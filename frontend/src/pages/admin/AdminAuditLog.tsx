@@ -47,7 +47,6 @@ export default function AdminAuditLog() {
     <div className="space-y-6">
       <PageHeader
         title="Security & Activity Audit Log"
-        description="Immutable system event trail recording authentication, status transitions, and administrative overrides"
       />
 
       <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">

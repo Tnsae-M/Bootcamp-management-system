@@ -121,7 +121,6 @@ export default function InstructorAttendance() {
     <div className="space-y-6">
       <PageHeader
         title="Attendance Roster & Verification"
-        description="Review student check-ins per session, audit time-stamps, and manually override excused absences"
       />
 
       {/* Bootcamp & Session Filter Dropdowns */}

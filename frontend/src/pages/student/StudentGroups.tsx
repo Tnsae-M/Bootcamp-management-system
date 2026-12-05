@@ -58,7 +58,6 @@ export default function StudentGroups() {
     <div className="space-y-6">
       <PageHeader
         title="Project Groups & Teammates"
-        description="Collaborate with your cohort peers on team deliverables, code reviews, and capstone milestones"
       />
 
       {loading ? (
@@ -76,7 +75,7 @@ export default function StudentGroups() {
         <div className="space-y-6">
           {/* My Assigned Group Banner if found */}
           {myGroup ? (
-            <Card className="border-[var(--primary)]/40 shadow-xs bg-gradient-to-r from-blue-500/5 to-transparent">
+            <Card className="border-[var(--primary)]/40 bg-gradient-to-r from-blue-500/5 to-transparent">
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="inline-flex items-center gap-1 rounded-md bg-[var(--primary)] px-2.5 py-0.5 text-xs font-semibold text-[var(--primary-foreground)]">
@@ -133,7 +132,7 @@ export default function StudentGroups() {
             <h3 className="text-base font-bold mb-3 text-[var(--foreground)]">Cohort Teams Catalogue</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {groups.map((g) => (
-                <Card key={g.id} className="border-[var(--border)] shadow-xs">
+                <Card key={g.id}>
                   <CardHeader className="pb-2">
                     <CardTitle className="text-base font-bold">{g.name}</CardTitle>
                     <CardDescription className="text-xs text-[var(--muted-foreground)]">

@@ -88,7 +88,7 @@ export default function StudentDashboard() {
     <div className="space-y-6">
       <PageHeader
         title="Student Learning Hub"
-        description="Your centralized portal for cohort sessions, coding drills, and multi-signal induction progression"
+        description="Track your sessions, tasks, and bootcamp progress."
       />
 
       {/* Top Stat Grid */}
@@ -96,7 +96,7 @@ export default function StudentDashboard() {
 
       {/* Active Bootcamps */}
       <div>
-        <Card className="border-[var(--border)] shadow-xs h-full flex flex-col justify-between">
+        <Card className="h-full flex flex-col justify-between">
             <CardHeader className="pb-3 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-base font-bold">My Enrolled Bootcamps</CardTitle>
@@ -174,7 +174,7 @@ export default function StudentDashboard() {
       {/* Lower Row: Upcoming Sessions & Pending Tasks */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Upcoming Sessions */}
-        <Card className="border-[var(--border)] shadow-xs">
+        <Card>
           <CardHeader className="pb-3 flex flex-row items-center justify-between">
             <div>
               <CardTitle className="text-base font-bold">Upcoming Sessions</CardTitle>
@@ -225,7 +225,7 @@ export default function StudentDashboard() {
         </Card>
 
         {/* Tasks & Assignments */}
-        <Card className="border-[var(--border)] shadow-xs">
+        <Card>
           <CardHeader className="pb-3 flex flex-row items-center justify-between">
             <div>
               <CardTitle className="text-base font-bold">Active Tasks</CardTitle>

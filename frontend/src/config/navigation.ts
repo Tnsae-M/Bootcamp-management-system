@@ -182,3 +182,17 @@ export function getDashboardRoot(role: string | null | undefined): string {
   return roleDashboardRoot[role.toUpperCase()] ?? '/dashboard/guest';
 }
 
+/** Canonical notifications (or fallback applications) route for each role portal */
+export const roleNotificationsRoute: Record<string, string> = {
+  SUPER_ADMIN:    '/dashboard/admin/notifications',
+  DIVISION_ADMIN: '/dashboard/admin/notifications',
+  INSTRUCTOR:     '/dashboard/instructor/notifications',
+  STUDENT:        '/dashboard/student/notifications',
+  GUEST:          '/dashboard/guest/applications',
+};
+
+export function getNotificationsRoute(role: string | null | undefined): string {
+  if (!role) return '/dashboard/guest/applications';
+  return roleNotificationsRoute[role.toUpperCase()] ?? '/dashboard/guest/applications';
+}
+

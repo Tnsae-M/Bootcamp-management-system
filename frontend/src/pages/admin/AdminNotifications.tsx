@@ -60,7 +60,6 @@ export default function AdminNotifications() {
     <div className="space-y-6">
       <PageHeader
         title="Administrative Notifications"
-        description="Global system broadcast alerts, security warnings, and division lifecycle events"
         action={
           unreadCount > 0 ? (
             <Button variant="outline" size="sm" onClick={handleMarkAllRead}>
@@ -91,9 +90,9 @@ export default function AdminNotifications() {
           {notifications.map((n) => (
             <Card
               key={n.id}
-              className={`border-[var(--border)] shadow-xs transition-colors ${
-                !n.isRead ? 'bg-[var(--accent)]/30 border-[var(--primary)]/30' : ''
-              }`}
+              className={
+                !n.isRead ? 'bg-[var(--accent)]/30 border-[var(--primary)]/30' : undefined
+              }
             >
               <CardContent className="p-4 flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3">

@@ -93,7 +93,7 @@ export default function AdminDashboard() {
     <div className="space-y-6">
       <PageHeader
         title="Admin Control Center"
-        description="Global system administration, cohort lifecycle governance, and division oversight"
+        description="Overview of your divisions, bootcamps, and activity."
         action={
           <div className="flex items-center gap-2">
             <Button size="sm" onClick={() => navigate('/dashboard/admin/bootcamps')}>
@@ -114,7 +114,7 @@ export default function AdminDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Divisions Card */}
         <div className="lg:col-span-6">
-          <Card className="border-[var(--border)] shadow-xs h-full flex flex-col justify-between">
+          <Card className="h-full flex flex-col justify-between">
             <CardHeader className="pb-3 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-base font-bold">CSEC-ASTU Divisions</CardTitle>
@@ -183,7 +183,7 @@ export default function AdminDashboard() {
 
         {/* Audit Log Preview */}
         <div className="lg:col-span-6">
-          <Card className="border-[var(--border)] shadow-xs h-full flex flex-col justify-between">
+          <Card className="h-full flex flex-col justify-between">
             <CardHeader className="pb-3 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-base font-bold">Recent System Activity</CardTitle>

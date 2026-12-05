@@ -12,9 +12,9 @@ import { cn } from '@/lib/utils';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { logout, setActiveRole } from '@/features/auth/authSlice';
 import { StatusBadge } from '@/components/common/StatusBadge';
-import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
-import { getDashboardRoot } from '@/config/navigation';
+import { getDashboardRoot, getNotificationsRoute } from '@/config/navigation';
+import { notificationsService } from '@/services/index';
 import { Button } from '@/components/ui/button';
 
 export interface NavbarProps {
@@ -30,8 +30,25 @@ function Navbar({ onMenuClick, sidebarCollapsed }: NavbarProps) {
 
   const [userMenuOpen, setUserMenuOpen] = React.useState(false);
   const [roleMenuOpen, setRoleMenuOpen] = React.useState(false);
+  const [unreadCount, setUnreadCount] = React.useState(0);
   const userMenuRef = React.useRef<HTMLDivElement>(null);
   const roleMenuRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!user) return;
+    let active = true;
+    notificationsService
+      .getNotifications()
+      .then((list) => {
+        if (!active) return;
+        const count = list.filter((n: any) => !n.isRead && !n.read && !n.readAt).length;
+        setUnreadCount(count);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   // Available roles for this user
   const userRoles: string[] = React.useMemo(() => {
@@ -76,7 +93,7 @@ function Navbar({ onMenuClick, sidebarCollapsed }: NavbarProps) {
   return (
     <header
       className={cn(
-        'fixed top-0 right-0 z-20 flex h-16 items-center gap-3 border-b border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-sm shadow-xs px-4 md:px-6 transition-[left] duration-200',
+        'fixed top-0 right-0 z-20 flex h-[72px] items-center gap-3 border-b border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-sm shadow-[var(--shadow-soft)] px-4 md:px-6 transition-[left] duration-200',
         // Push navbar right to account for sidebar width on desktop
         sidebarCollapsed ? 'lg:left-[60px]' : 'lg:left-64',
         'left-0'
@@ -93,10 +110,8 @@ function Navbar({ onMenuClick, sidebarCollapsed }: NavbarProps) {
         <Menu className="h-5 w-5" />
       </Button>
 
-      {/* Breadcrumbs */}
-      <div className="flex-1 min-w-0">
-        <Breadcrumbs />
-      </div>
+      {/* Top spacer */}
+      <div className="flex-1 min-w-0" />
 
       {/* Right cluster */}
       <div className="flex items-center gap-1">
@@ -106,8 +121,20 @@ function Navbar({ onMenuClick, sidebarCollapsed }: NavbarProps) {
         </div>
 
         {/* Notification bell */}
-        <Button variant="ghost" size="icon" aria-label="Notifications">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative"
+          aria-label="Notifications"
+          onClick={() => navigate(getNotificationsRoute(activeRole))}
+        >
           <Bell className="h-5 w-5" />
+          {unreadCount > 0 && (
+            <span
+              className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--primary)]"
+              aria-hidden
+            />
+          )}
         </Button>
 
         {/* Active role badge + role switcher */}
@@ -177,7 +204,7 @@ function Navbar({ onMenuClick, sidebarCollapsed }: NavbarProps) {
               <button
                 onClick={() => {
                   setUserMenuOpen(false);
-                  navigate('/profile');
+                  navigate('/dashboard/profile');
                 }}
                 className="flex w-full items-center gap-2 px-3 py-2 text-sm text-[var(--foreground)] hover:bg-[var(--accent)] transition-colors"
               >

@@ -107,7 +107,6 @@ export default function InstructorSubmissions() {
     <div className="space-y-6">
       <PageHeader
         title="Student Submissions & Grading"
-        description="Audit code deliverables, assign mastery points, and provide constructive technical critique"
       />
 
       {/* Filter Bar */}
@@ -164,7 +163,7 @@ export default function InstructorSubmissions() {
             const task = tasks.find((t) => t.id === sub.taskId) || sub.task;
 
             return (
-              <Card key={sub.id} className="border-[var(--border)] shadow-xs">
+              <Card key={sub.id}>
                 <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">

@@ -49,8 +49,8 @@ function DashboardLayout() {
           sidebarCollapsed={collapsed}
         />
 
-        {/* Page content — padded below fixed navbar */}
-        <main className="flex-1 px-4 pb-8 pt-20 md:px-6 md:pb-10 md:pt-[88px]">
+        {/* Page content — padded below 72px fixed navbar */}
+        <main className="flex-1 px-4 pb-8 pt-[88px] md:px-6 md:pb-10 md:pt-24">
           <div className="mx-auto w-full max-w-[1340px]">
             <Outlet />
           </div>

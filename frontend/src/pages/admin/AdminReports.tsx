@@ -91,7 +91,6 @@ export default function AdminReports() {
     <div className="space-y-6">
       <PageHeader
         title="Cohort Analytics & Reports"
-        description="Comprehensive division metrics, attendance integrity summaries, and graduation audit logs"
         action={
           <Button size="sm" onClick={() => setCreateModalOpen(true)}>
             <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -102,7 +101,7 @@ export default function AdminReports() {
 
       {/* Analytics Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="border-[var(--border)] shadow-xs">
+        <Card>
           <CardHeader className="pb-2">
             <CardDescription className="text-xs">Overall Attendance Health</CardDescription>
             <CardTitle className="text-2xl font-bold">89.4%</CardTitle>
@@ -112,7 +111,7 @@ export default function AdminReports() {
           </CardContent>
         </Card>
 
-        <Card className="border-[var(--border)] shadow-xs">
+        <Card>
           <CardHeader className="pb-2">
             <CardDescription className="text-xs">Deliverable Turn-in Rate</CardDescription>
             <CardTitle className="text-2xl font-bold">92.1%</CardTitle>
@@ -122,7 +121,7 @@ export default function AdminReports() {
           </CardContent>
         </Card>
 
-        <Card className="border-[var(--border)] shadow-xs">
+        <Card>
           <CardHeader className="pb-2">
             <CardDescription className="text-xs">Induction Readiness Index</CardDescription>
             <CardTitle className="text-2xl font-bold text-green-600 dark:text-green-400">84.0%</CardTitle>
@@ -159,7 +158,7 @@ export default function AdminReports() {
         ) : (
           <div className="space-y-3">
             {reports.map((rep) => (
-              <Card key={rep.id} className="border-[var(--border)] shadow-xs">
+              <Card key={rep.id}>
                 <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">

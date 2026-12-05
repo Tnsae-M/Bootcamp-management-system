@@ -129,7 +129,6 @@ export default function InstructorGroups() {
     <div className="space-y-6">
       <PageHeader
         title="Group Management & Collaboration"
-        description="Organize cohort students into capstone project teams and manage roster assignments"
         action={
           <Button size="sm" onClick={() => setCreateModalOpen(true)}>
             <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -175,7 +174,7 @@ export default function InstructorGroups() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {groups.map((group) => (
-            <Card key={group.id} className="border-[var(--border)] shadow-xs flex flex-col justify-between">
+            <Card key={group.id} className="flex flex-col justify-between">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base font-bold">{group.name}</CardTitle>

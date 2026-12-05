@@ -167,7 +167,6 @@ export default function AdminDivisions() {
     <div className="space-y-6">
       <PageHeader
         title="Specialization Divisions"
-        description="Configure academic divisions, curriculum tracks, and division-scoped authority boundaries"
         action={
           <Button size="sm" onClick={() => setCreateModalOpen(true)}>
             <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -199,7 +198,7 @@ export default function AdminDivisions() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {divisions.map((div) => (
-            <Card key={div.id} className="border-[var(--border)] shadow-xs flex flex-col justify-between">
+            <Card key={div.id} className="flex flex-col justify-between">
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)]">

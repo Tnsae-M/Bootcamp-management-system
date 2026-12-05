@@ -14,9 +14,6 @@ export type { StatGridProps, StatItem } from './StatGrid';
 export { DataTable } from './DataTable';
 export type { DataTableProps, ColumnDef } from './DataTable';
 
-export { Breadcrumbs } from './Breadcrumbs';
-export type { BreadcrumbsProps, BreadcrumbItem } from './Breadcrumbs';
-
 // Re-export EmptyState from ui for convenience
 export { EmptyState } from '@/components/ui/empty-state';
 export type { EmptyStateProps } from '@/components/ui/empty-state';

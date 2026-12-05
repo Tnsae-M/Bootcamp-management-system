@@ -103,7 +103,6 @@ export default function StudentTasks() {
     <div className="space-y-6">
       <PageHeader
         title="Tasks & Assignments"
-        description="Individual lab deliverables and group milestones contributing to your induction performance"
       />
 
       {loading ? (
@@ -131,7 +130,7 @@ export default function StudentTasks() {
             const isPastDeadline = task.deadline && new Date(task.deadline) < new Date();
 
             return (
-              <Card key={task.id} className="border-[var(--border)] shadow-xs">
+              <Card key={task.id}>
                 <CardHeader className="pb-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>

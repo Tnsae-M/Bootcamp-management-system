@@ -120,7 +120,7 @@ export default function GuestDashboard() {
     <div className="space-y-6">
       <PageHeader
         title="Available Bootcamps"
-        description="Explore active cohort programs across CSEC-ASTU divisions and submit your enrollment application"
+        description="Browse open bootcamps and submit your application."
         action={
           <Button variant="outline" size="sm" onClick={() => navigate('/dashboard/guest/applications')}>
             View My Applications ({myEnrollments.length})
@@ -176,7 +176,7 @@ export default function GuestDashboard() {
             const isOpen = bc.status?.toUpperCase() === 'OPEN';
 
             return (
-              <Card key={bc.id} className="flex flex-col justify-between hover:border-[var(--primary)]/40 transition-colors shadow-xs">
+              <Card key={bc.id} className="flex flex-col justify-between hover:border-[var(--primary)]/40">
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between gap-2 mb-2">
                     {bc.division?.name ? (

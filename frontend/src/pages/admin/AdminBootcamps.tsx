@@ -284,7 +284,6 @@ export default function AdminBootcamps() {
     <div className="space-y-6">
       <PageHeader
         title="Bootcamps & Cohort Lifecycle"
-        description="Launch new cohorts, configure multi-signal induction weights, and manage lifecycle phases"
         action={
           <Button size="sm" onClick={() => setCreateModalOpen(true)}>
             <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -315,7 +314,7 @@ export default function AdminBootcamps() {
       ) : (
         <div className="space-y-3">
           {bootcamps.map((bc) => (
-            <Card key={bc.id} className="border-[var(--border)] shadow-xs">
+            <Card key={bc.id}>
               <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
