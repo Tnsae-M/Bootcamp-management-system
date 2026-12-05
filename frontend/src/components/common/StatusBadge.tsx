@@ -53,8 +53,9 @@ const STATUS_MAP: Record<string, StatusConfig> = {
   CANCELLED:  { variant: 'outline',     label: 'Cancelled' },
 
   // Roles (display)
-  SUPER_ADMIN:     { variant: 'info',      label: 'Super Admin',    icon: <ShieldCheck className={ICON_CLS} /> },
+  SUPER_ADMIN:     { variant: 'info',      label: 'Super Admin',     icon: <ShieldCheck className={ICON_CLS} /> },
   DIVISION_ADMIN:  { variant: 'info',      label: 'Division Admin' },
+  DIVISION_MEMBER: { variant: 'success',   label: 'Division Member', icon: <ShieldCheck className={ICON_CLS} /> },
   ADMIN:           { variant: 'info',      label: 'Admin' },
   INSTRUCTOR:      { variant: 'secondary', label: 'Instructor' },
   STUDENT_ROLE:    { variant: 'secondary', label: 'Student' },

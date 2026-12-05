@@ -23,6 +23,8 @@ describe("user.controller - Role & Scope Normalization (ADR-0017 / ADR-0005)", (
     expect(normalizeRole("division_admin")).toBe("DIVISION_ADMIN");
     expect(normalizeRole("instructor")).toBe("INSTRUCTOR");
     expect(normalizeRole("student")).toBe("STUDENT");
+    expect(normalizeRole("division_member")).toBe("DIVISION_MEMBER");
+    expect(normalizeRole("DIVISION MEMBER")).toBe("DIVISION_MEMBER");
     expect(normalizeRole("guest")).toBe("GUEST");
     expect(normalizeRole("unknown_role")).toBeNull();
 

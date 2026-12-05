@@ -1,5 +1,5 @@
 // Canonical User and Role Types for CSEC-ASTU BMS
-export type Role = 'SUPER_ADMIN' | 'DIVISION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'GUEST';
+export type Role = 'SUPER_ADMIN' | 'DIVISION_ADMIN' | 'DIVISION_MEMBER' | 'INSTRUCTOR' | 'STUDENT' | 'GUEST';
 export type ScopeType = 'GLOBAL' | 'DIVISION' | 'BOOTCAMP';
 
 // Legacy presentation alias for active role switcher
