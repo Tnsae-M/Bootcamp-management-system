@@ -1,4 +1,4 @@
-import type { Bootcamp, User } from '@/types';
+import type { Bootcamp, User, UserRoleAssignment } from '@/types';
 
 /**
  * Filters a list of bootcamps to only those assigned to the instructor
@@ -32,5 +32,75 @@ export function filterInstructorBootcamps(bootcamps: Bootcamp[], user: User | nu
 
   return bootcamps.filter(
     (bc) => assignedBootcampIds.has(bc.id) || (bc.divisionId && assignedDivisionIds.has(bc.divisionId))
+  );
+}
+
+/**
+ * Returns null when SUPER_ADMIN is active (global access), or the Division IDs
+ * managed by the active DIVISION_ADMIN.
+ */
+export function getAdminDivisionIds(
+  user: User | null,
+  activeRole?: string | null
+): string[] | null {
+  if (!user) return [];
+
+  const assignments = user.roleAssignments || [];
+  const roles = (user.roles || []).map((r) => String(r).toUpperCase());
+  const normalizedActive = activeRole ? String(activeRole).trim().toUpperCase() : null;
+
+  const hasSuperAdmin =
+    assignments.some((a) => a.role === 'SUPER_ADMIN') ||
+    roles.includes('SUPER_ADMIN') ||
+    roles.includes('SUPER ADMIN');
+
+  if (
+    hasSuperAdmin &&
+    (!normalizedActive ||
+      normalizedActive === 'SUPER_ADMIN' ||
+      normalizedActive === 'SUPER ADMIN')
+  ) {
+    return null;
+  }
+
+  return Array.from(
+    new Set(
+      assignments
+        .filter((a) => a.role === 'DIVISION_ADMIN' && a.scopeType === 'DIVISION' && a.scopeId)
+        .map((a) => a.scopeId as string)
+    )
+  );
+}
+
+/**
+ * Filters Bootcamps to the active Division Admin's Division(s),
+ * or returns all Bootcamps when SUPER_ADMIN is active.
+ */
+export function filterAdminBootcamps(
+  bootcamps: Bootcamp[],
+  user: User | null,
+  activeRole?: string | null
+): Bootcamp[] {
+  const divisionIds = getAdminDivisionIds(user, activeRole);
+  if (divisionIds === null) return bootcamps;
+  const divisionSet = new Set(divisionIds);
+  return bootcamps.filter((bc) => bc.divisionId && divisionSet.has(bc.divisionId));
+}
+
+/**
+ * Determines whether the active admin can add/remove a given Role Assignment.
+ */
+export function canDivisionAdminManageAssignment(
+  assignment: Pick<UserRoleAssignment, 'role' | 'scopeType' | 'scopeId'>,
+  managedBootcampIds: Set<string>,
+  isSuperAdminActive: boolean
+): boolean {
+  if (isSuperAdminActive) return true;
+  const roleUpper = String(assignment.role || '').toUpperCase();
+  const scopeUpper = String(assignment.scopeType || '').toUpperCase();
+  return (
+    (roleUpper === 'INSTRUCTOR' || roleUpper === 'STUDENT') &&
+    scopeUpper === 'BOOTCAMP' &&
+    Boolean(assignment.scopeId && managedBootcampIds.has(assignment.scopeId))
   );
 }

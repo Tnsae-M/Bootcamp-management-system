@@ -50,7 +50,10 @@ export const deleteReport = async (req, res, next) => {
 
 export const getAnalytics = async (req, res, next) => {
   try {
-    const analytics = await reportService.getGlobalAnalytics();
+    const analytics = await reportService.getAnalytics({
+      user: req.user,
+      activeRole: req.headers?.["x-active-role"],
+    });
     res.json({ success: true, data: analytics });
   } catch (err) {
     next(err);

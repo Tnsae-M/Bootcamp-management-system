@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { filterInstructorBootcamps } from '../utils/scope';
+import {
+  filterInstructorBootcamps,
+  filterAdminBootcamps,
+  getAdminDivisionIds,
+  canDivisionAdminManageAssignment,
+} from '../utils/scope';
 import {
   buildSessionProposalPayload,
   formatSessionDate,
@@ -196,5 +201,76 @@ describe('sessionForm helpers', () => {
       code: 'A7X9Q',
       expiresAt: '2026-12-12T13:55:00.000Z',
     });
+  });
+});
+
+describe('filterAdminBootcamps & canDivisionAdminManageAssignment (Ticket #3)', () => {
+  it('filters bootcamps to DIVISION_ADMIN assigned division, including dual-role activeRole=DIVISION_ADMIN', () => {
+    const dualAdmin: User = {
+      id: 'u-dual',
+      fullName: 'Dual Admin',
+      email: 'dual@csec.astu.edu.et',
+      isEmailVerified: true,
+      roles: ['SUPER_ADMIN', 'DIVISION_ADMIN'],
+      roleAssignments: [
+        { role: 'SUPER_ADMIN', scopeType: 'GLOBAL', scopeId: null },
+        { role: 'DIVISION_ADMIN', scopeType: 'DIVISION', scopeId: 'div-cyber' },
+      ],
+    };
+
+    expect(getAdminDivisionIds(dualAdmin, 'SUPER_ADMIN')).toBeNull();
+    expect(filterAdminBootcamps(bootcamps, dualAdmin, 'SUPER_ADMIN')).toHaveLength(2);
+
+    expect(getAdminDivisionIds(dualAdmin, 'DIVISION_ADMIN')).toEqual(['div-cyber']);
+    expect(filterAdminBootcamps(bootcamps, dualAdmin, 'DIVISION_ADMIN').map((b) => b.id)).toEqual([
+      'bc-cyber',
+    ]);
+  });
+
+  it('restricts DIVISION_ADMIN assignment management to INSTRUCTOR/STUDENT on managed bootcamps', () => {
+    const managed = new Set(['bc-cyber']);
+
+    expect(
+      canDivisionAdminManageAssignment(
+        { role: 'INSTRUCTOR', scopeType: 'BOOTCAMP', scopeId: 'bc-cyber' },
+        managed,
+        false
+      )
+    ).toBe(true);
+    expect(
+      canDivisionAdminManageAssignment(
+        { role: 'STUDENT', scopeType: 'BOOTCAMP', scopeId: 'bc-cyber' },
+        managed,
+        false
+      )
+    ).toBe(true);
+    expect(
+      canDivisionAdminManageAssignment(
+        { role: 'STUDENT', scopeType: 'BOOTCAMP', scopeId: 'bc-web' },
+        managed,
+        false
+      )
+    ).toBe(false);
+    expect(
+      canDivisionAdminManageAssignment(
+        { role: 'GUEST', scopeType: 'GLOBAL', scopeId: null },
+        managed,
+        false
+      )
+    ).toBe(false);
+    expect(
+      canDivisionAdminManageAssignment(
+        { role: 'DIVISION_ADMIN', scopeType: 'DIVISION', scopeId: 'div-cyber' },
+        managed,
+        false
+      )
+    ).toBe(false);
+    expect(
+      canDivisionAdminManageAssignment(
+        { role: 'DIVISION_ADMIN', scopeType: 'DIVISION', scopeId: 'div-cyber' },
+        managed,
+        true
+      )
+    ).toBe(true);
   });
 });

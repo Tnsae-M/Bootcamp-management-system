@@ -95,9 +95,10 @@ export const normalizeRoleAssignments = (assignmentsInput) => {
 export const createUser = async (req, res, next) => {
   try {
     const creatorRoles = req.user && req.user.roles ? req.user.roles.map(r => normalizeRole(r)).filter(Boolean) : [];
+    const activeRole = req.headers?.["x-active-role"] ? normalizeRole(req.headers["x-active-role"]) : null;
     const requestedRoles = normalizeRoles(req.body.roles || req.body.role);
 
-    const isSuperAdmin = creatorRoles.includes("SUPER_ADMIN");
+    const isSuperAdmin = creatorRoles.includes("SUPER_ADMIN") && (!activeRole || activeRole === "SUPER_ADMIN");
     const isAdmin = creatorRoles.includes("DIVISION_ADMIN");
 
     if (isSuperAdmin) {
@@ -120,7 +121,12 @@ export const createUser = async (req, res, next) => {
     }
     delete payload.role;
 
-    const user = await userService.createUser(payload);
+    const user = await userService.createUser(payload, {
+      actor: {
+        user: req.user,
+        activeRole: req.headers?.["x-active-role"],
+      },
+    });
 
     res.status(201).json({
       success: true,
@@ -146,7 +152,12 @@ export const getAllUsers = async (req, res, next) => {
     }
     if (req.query.status) filters.status = req.query.status;
 
-    const users = await userService.getAllUsers(filters);
+    const users = await userService.getAllUsers(filters, {
+      actor: {
+        user: req.user,
+        activeRole: req.headers?.["x-active-role"],
+      },
+    });
 
     res.status(200).json({
       success: true,
@@ -160,7 +171,12 @@ export const getAllUsers = async (req, res, next) => {
 
 export const getUserById = async (req, res, next) => {
   try {
-    const user = await userService.getUserById(req.params.id);
+    const user = await userService.getUserById(req.params.id, {
+      actor: {
+        user: req.user,
+        activeRole: req.headers?.["x-active-role"],
+      },
+    });
 
     res.status(200).json({
       success: true,
@@ -179,7 +195,8 @@ export const getUserById = async (req, res, next) => {
 export const updateUser = async (req, res, next) => {
   try {
     const updaterRoles = req.user && req.user.roles ? req.user.roles.map(r => normalizeRole(r)).filter(Boolean) : [];
-    const isSuperAdmin = updaterRoles.includes("SUPER_ADMIN");
+    const activeRole = req.headers?.["x-active-role"] ? normalizeRole(req.headers["x-active-role"]) : null;
+    const isSuperAdmin = updaterRoles.includes("SUPER_ADMIN") && (!activeRole || activeRole === "SUPER_ADMIN");
 
     const updateData = { ...req.body };
 
@@ -208,7 +225,12 @@ export const updateUser = async (req, res, next) => {
       delete updateData.role;
     }
 
-    const user = await userService.updateUser(req.params.id, updateData);
+    const user = await userService.updateUser(req.params.id, updateData, {
+      actor: {
+        user: req.user,
+        activeRole: req.headers?.["x-active-role"],
+      },
+    });
 
     res.status(200).json({
       success: true,

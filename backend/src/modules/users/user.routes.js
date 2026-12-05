@@ -11,13 +11,13 @@ const router = express.Router();
 
 router
   .route('/')
-  // Allow admin and super admin to create users
+  // Allow admin and super admin to create and list users
   .post(authGuard, roleGuard(["SUPER_ADMIN", "DIVISION_ADMIN", "ADMIN"]), userController.createUser)
-  .get(authGuard, userController.getAllUsers);
+  .get(authGuard, roleGuard(["SUPER_ADMIN", "DIVISION_ADMIN", "ADMIN"]), userController.getAllUsers);
 
 router
   .route('/:id')
-  .get(authGuard, userController.getUserById)
+  .get(authGuard, roleGuard(["SUPER_ADMIN", "DIVISION_ADMIN", "ADMIN"]), userController.getUserById)
   // Allow admin and super admin to update users and scoped roles
   .put(authGuard, roleGuard(["SUPER_ADMIN", "DIVISION_ADMIN", "ADMIN"]), userController.updateUser);
 

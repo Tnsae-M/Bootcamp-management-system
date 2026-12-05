@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { reportsService } from '@/services/reports.service';
+import { useAppSelector } from '@/app/hooks';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -22,6 +23,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AdminReports() {
+  const { activeRole } = useAppSelector((state) => state.auth);
   const [reports, setReports] = useState<any[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -104,30 +106,62 @@ export default function AdminReports() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="text-xs">Overall Attendance Health</CardDescription>
-            <CardTitle className="text-2xl font-bold">89.4%</CardTitle>
+            {loading ? (
+              <Skeleton className="h-8 w-20 mt-1" />
+            ) : (
+              <CardTitle className="text-2xl font-bold">
+                {analytics?.attendanceRate ?? 0}%
+              </CardTitle>
+            )}
           </CardHeader>
           <CardContent>
-            <p className="text-[11px] text-[var(--muted-foreground)]">Across all active divisions</p>
+            <p className="text-[11px] text-[var(--muted-foreground)]">
+              {loading
+                ? 'Loading attendance metrics...'
+                : `${analytics?.recentAttendanceCount ?? 0} check-ins in last 7 days (${
+                    activeRole === 'DIVISION_ADMIN' ? 'your division' : 'all active divisions'
+                  })`}
+            </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="text-xs">Deliverable Turn-in Rate</CardDescription>
-            <CardTitle className="text-2xl font-bold">92.1%</CardTitle>
+            {loading ? (
+              <Skeleton className="h-8 w-20 mt-1" />
+            ) : (
+              <CardTitle className="text-2xl font-bold">
+                {analytics?.submissionRate ?? 0}%
+              </CardTitle>
+            )}
           </CardHeader>
           <CardContent>
-            <p className="text-[11px] text-[var(--muted-foreground)]">On-time laboratory solutions</p>
+            <p className="text-[11px] text-[var(--muted-foreground)]">
+              {loading
+                ? 'Loading submission metrics...'
+                : `${analytics?.totalSubmissions ?? 0} submissions across ${analytics?.totalTasks ?? 0} tasks`}
+            </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="text-xs">Induction Readiness Index</CardDescription>
-            <CardTitle className="text-2xl font-bold text-green-600 dark:text-green-400">84.0%</CardTitle>
+            {loading ? (
+              <Skeleton className="h-8 w-20 mt-1" />
+            ) : (
+              <CardTitle className="text-2xl font-bold text-green-600 dark:text-green-400">
+                {analytics?.inductionReadinessRate ?? 0}%
+              </CardTitle>
+            )}
           </CardHeader>
           <CardContent>
-            <p className="text-[11px] text-[var(--muted-foreground)]">Passing aggregate 75% threshold</p>
+            <p className="text-[11px] text-[var(--muted-foreground)]">
+              {loading
+                ? 'Loading readiness metrics...'
+                : `Passing aggregate 75% threshold (${analytics?.totalStudents ?? 0} students)`}
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -174,16 +208,18 @@ export default function AdminReports() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start sm:self-center">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 text-xs text-red-500 hover:text-red-600 hover:bg-red-500/10"
-                      onClick={() => handleDelete(rep.id)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
+                  {activeRole !== 'DIVISION_ADMIN' && (
+                    <div className="flex items-center gap-2 self-start sm:self-center">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 text-xs text-red-500 hover:text-red-600 hover:bg-red-500/10"
+                        onClick={() => handleDelete(rep.id)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             ))}

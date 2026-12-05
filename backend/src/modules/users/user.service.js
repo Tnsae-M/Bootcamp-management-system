@@ -1,6 +1,11 @@
 import prisma from "../../config/prisma.js";
 import bcrypt from "bcrypt";
 import { sanitizeUser } from "./user.sanitize.js";
+import {
+  resolveAdminDivisionScope,
+  getDivisionBootcampIds,
+  isUserInDivisionScope,
+} from "../../utils/scopeVisibility.js";
 
 const buildError = (msg, statusCode = 400) => {
   const err = new Error(msg);
@@ -78,6 +83,34 @@ export const createUser = async (userData, deps = {}) => {
 
   await validateScopeTargets(db, assignments);
 
+  if (deps.actor?.user) {
+    const adminScope = await resolveAdminDivisionScope(deps.actor.user, {
+      activeRole: deps.actor.activeRole,
+      db,
+    });
+    if (!adminScope.isSuperAdmin) {
+      const divBootcampSet = new Set(
+        await getDivisionBootcampIds(adminScope.divisionIds, db)
+      );
+      const invalidAssignment = assignments.find(
+        (a) =>
+          a.role !== "GUEST" &&
+          !(
+            (a.role === "INSTRUCTOR" || a.role === "STUDENT") &&
+            a.scopeType === "BOOTCAMP" &&
+            a.scopeId &&
+            divBootcampSet.has(a.scopeId)
+          )
+      );
+      if (invalidAssignment) {
+        throw buildError(
+          "Division Admins may only assign INSTRUCTOR or STUDENT roles on bootcamps within their own division",
+          403
+        );
+      }
+    }
+  }
+
   const user = await db.user.create({
     data: {
       fullName: userData.fullName || userData.name || "Unnamed User",
@@ -103,11 +136,66 @@ export const createUser = async (userData, deps = {}) => {
 
 export const getAllUsers = async (filter = {}, deps = {}) => {
   const db = deps.prisma || prisma;
-  const where = {};
+  let where = {};
+  const conditions = [];
+
+  if (deps.actor?.user) {
+    const adminScope = await resolveAdminDivisionScope(deps.actor.user, {
+      activeRole: deps.actor.activeRole,
+      db,
+    });
+
+    if (!adminScope.isSuperAdmin) {
+      if (adminScope.divisionIds.length === 0) {
+        return [];
+      }
+
+      const bootcampIds = await getDivisionBootcampIds(adminScope.divisionIds, db);
+      const affiliationOr = [
+        {
+          roleAssignments: {
+            some: {
+              scopeType: "DIVISION",
+              scopeId: { in: adminScope.divisionIds },
+            },
+          },
+        },
+      ];
+
+      if (bootcampIds.length > 0) {
+        affiliationOr.push({
+          roleAssignments: {
+            some: {
+              scopeType: "BOOTCAMP",
+              scopeId: { in: bootcampIds },
+            },
+          },
+        });
+        affiliationOr.push({
+          enrollments: {
+            some: {
+              bootcampId: { in: bootcampIds },
+            },
+          },
+        });
+      }
+
+      conditions.push({ OR: affiliationOr });
+    }
+  }
+
   if (filter.role) {
-    where.roleAssignments = {
-      some: { role: filter.role },
-    };
+    conditions.push({
+      roleAssignments: {
+        some: { role: filter.role },
+      },
+    });
+  }
+
+  if (conditions.length === 1 && !deps.actor?.user) {
+    where = conditions[0];
+  } else if (conditions.length > 0) {
+    where = conditions.length === 1 && !filter.role ? conditions[0] : { AND: conditions };
   }
 
   const users = await db.user.findMany({
@@ -123,11 +211,31 @@ export const getUserById = async (userId, deps = {}) => {
   const db = deps.prisma || prisma;
   const user = await db.user.findUnique({
     where: { id: userId },
-    include: { roleAssignments: true },
+    include: {
+      roleAssignments: true,
+      enrollments: { select: { bootcampId: true } },
+    },
   });
 
   if (!user) {
     throw buildError("User not found", 404);
+  }
+
+  if (deps.actor?.user) {
+    const adminScope = await resolveAdminDivisionScope(deps.actor.user, {
+      activeRole: deps.actor.activeRole,
+      db,
+    });
+    if (!adminScope.isSuperAdmin) {
+      const affiliated = await isUserInDivisionScope(
+        user,
+        adminScope.divisionIds,
+        db
+      );
+      if (!affiliated) {
+        throw buildError("Access denied: User does not belong to your division", 403);
+      }
+    }
   }
 
   return formatUser(user);
@@ -137,11 +245,35 @@ export const updateUser = async (userId, updateData, deps = {}) => {
   const db = deps.prisma || prisma;
   const existing = await db.user.findUnique({
     where: { id: userId },
-    include: { roleAssignments: true },
+    include: {
+      roleAssignments: true,
+      enrollments: { select: { bootcampId: true } },
+    },
   });
 
   if (!existing) {
     throw buildError("User not found", 404);
+  }
+
+  let adminScope = null;
+  let divisionBootcampIds = [];
+  if (deps.actor?.user) {
+    adminScope = await resolveAdminDivisionScope(deps.actor.user, {
+      activeRole: deps.actor.activeRole,
+      db,
+    });
+    if (!adminScope.isSuperAdmin) {
+      divisionBootcampIds = await getDivisionBootcampIds(adminScope.divisionIds, db);
+      const affiliated = await isUserInDivisionScope(
+        existing,
+        adminScope.divisionIds,
+        db,
+        divisionBootcampIds
+      );
+      if (!affiliated) {
+        throw buildError("Access denied: User does not belong to your division", 403);
+      }
+    }
   }
 
   const data = {};
@@ -158,6 +290,12 @@ export const updateUser = async (userId, updateData, deps = {}) => {
       scopeId: a.scopeId || null,
     }));
   } else if (Array.isArray(updateData.roles) && updateData.roles.length > 0) {
+    if (adminScope && !adminScope.isSuperAdmin) {
+      throw buildError(
+        "Division Admins must use scoped roleAssignments for INSTRUCTOR or STUDENT on their division's bootcamps",
+        403
+      );
+    }
     nextAssignments = updateData.roles.map((r) => {
       const normalizedRole = r === "SUPER ADMIN" ? "SUPER_ADMIN" : r;
       const existingMatch = existing.roleAssignments.find((a) => a.role === normalizedRole);
@@ -170,6 +308,28 @@ export const updateUser = async (userId, updateData, deps = {}) => {
   }
 
   if (nextAssignments) {
+    if (adminScope && !adminScope.isSuperAdmin) {
+      const bcSet = new Set(divisionBootcampIds);
+      const isAllowedInDivision = (a) =>
+        (a.role === "INSTRUCTOR" || a.role === "STUDENT") &&
+        a.scopeType === "BOOTCAMP" &&
+        Boolean(a.scopeId && bcSet.has(a.scopeId));
+      const toKey = (a) => `${a.role}:${a.scopeType}:${a.scopeId || ""}`;
+
+      const existingKeys = new Set(existing.roleAssignments.map(toKey));
+      const nextKeys = new Set(nextAssignments.map(toKey));
+
+      const added = nextAssignments.filter((a) => !existingKeys.has(toKey(a)));
+      const removed = existing.roleAssignments.filter((a) => !nextKeys.has(toKey(a)));
+
+      if (added.some((a) => !isAllowedInDivision(a)) || removed.some((a) => !isAllowedInDivision(a))) {
+        throw buildError(
+          "Division Admins may only add or remove INSTRUCTOR or STUDENT role assignments on bootcamps within their own division",
+          403
+        );
+      }
+    }
+
     await validateScopeTargets(db, nextAssignments);
     data.roleAssignments = {
       deleteMany: {},
