@@ -324,16 +324,27 @@ export default function AdminDashboard() {
           {/* Pending Session Approvals Summary Card */}
           <div className="lg:col-span-5">
             <Card className="h-full flex flex-col justify-between">
-              <CardHeader className="pb-3 flex flex-row items-center justify-between">
+              <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
                 <div>
                   <CardTitle className="text-base font-bold">Pending Session Approvals</CardTitle>
                   <CardDescription className="text-xs text-[var(--muted-foreground)]">
                     Instructor proposals awaiting division review
                   </CardDescription>
                 </div>
-                <span className="rounded-md bg-[var(--muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--muted-foreground)]">
-                  {pendingSessions.length} pending
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="rounded-md bg-[var(--muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--muted-foreground)]">
+                    {pendingSessions.length} pending
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs"
+                    onClick={() => navigate('/dashboard/admin/sessions')}
+                  >
+                    Review Queue
+                    <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </CardHeader>
 
               <CardContent className="space-y-3">
@@ -377,10 +388,10 @@ export default function AdminDashboard() {
                   variant="outline"
                   size="sm"
                   className="w-full text-xs"
-                  onClick={() => navigate('/dashboard/admin/bootcamps')}
+                  onClick={() => navigate('/dashboard/admin/sessions')}
                 >
-                  <BookOpen className="mr-1.5 h-3.5 w-3.5" />
-                  Manage Division Bootcamps
+                  <CalendarClock className="mr-1.5 h-3.5 w-3.5" />
+                  Open Session Approval Queue
                 </Button>
               </div>
             </Card>

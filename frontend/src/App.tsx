@@ -20,7 +20,9 @@ const VerifyEmailPage   = lazy(() => import('./pages/auth/VerifyEmailPage'));
 // Admin pages
 const AdminDashboard    = lazy(() => import('./pages/admin/AdminDashboard'));
 const AdminDivisions    = lazy(() => import('./pages/admin/AdminDivisions'));
-const AdminBootcamps    = lazy(() => import('./pages/admin/AdminBootcamps'));
+const AdminBootcamps      = lazy(() => import('./pages/admin/AdminBootcamps'));
+const AdminBootcampDetail = lazy(() => import('./pages/admin/AdminBootcampDetail'));
+const AdminSessions       = lazy(() => import('./pages/admin/AdminSessions'));
 const AdminUsers        = lazy(() => import('./pages/admin/AdminUsers'));
 const AdminEnrollments  = lazy(() => import('./pages/admin/AdminEnrollments'));
 const AdminReports      = lazy(() => import('./pages/admin/AdminReports'));
@@ -131,7 +133,9 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-          <Route path="bootcamps"     element={<AdminBootcamps />} />
+          <Route path="bootcamps"             element={<AdminBootcamps />} />
+          <Route path="bootcamps/:bootcampId" element={<AdminBootcampDetail />} />
+          <Route path="sessions"              element={<AdminSessions />} />
           <Route path="users"         element={<AdminUsers />} />
           <Route path="enrollments"   element={<AdminEnrollments />} />
           <Route path="reports"       element={<AdminReports />} />

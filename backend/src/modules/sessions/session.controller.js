@@ -34,7 +34,7 @@ export const approve = async (req, res, next) => {
 export const reject = async (req, res, next) => {
   try {
     const adminId = req.user.id || req.user.userId;
-    const { note } = req.body;
+    const note = req.body?.rejectionNote ?? req.body?.note;
     const session = await sessionService.rejectSession(req.params.id, adminId, note);
     return res.status(200).json({
       success: true,

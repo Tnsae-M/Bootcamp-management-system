@@ -53,6 +53,7 @@ const superAdminNav: NavSection[] = [
     items: [
       { label: 'Divisions',      to: '/dashboard/admin/divisions',    icon: Layers },
       { label: 'Bootcamps',      to: '/dashboard/admin/bootcamps',    icon: BookOpen },
+      { label: 'Sessions',       to: '/dashboard/admin/sessions',     icon: CalendarDays },
       { label: 'Users',          to: '/dashboard/admin/users',        icon: Users },
       { label: 'Enrollments',    to: '/dashboard/admin/enrollments',  icon: ClipboardList },
     ],
@@ -85,6 +86,7 @@ const divisionAdminNav: NavSection[] = [
     section: 'Management',
     items: [
       { label: 'Bootcamps',      to: '/dashboard/admin/bootcamps',    icon: BookOpen },
+      { label: 'Sessions',       to: '/dashboard/admin/sessions',     icon: CalendarDays },
       { label: 'Users',          to: '/dashboard/admin/users',        icon: Users },
       { label: 'Enrollments',    to: '/dashboard/admin/enrollments',  icon: ClipboardList },
     ],
