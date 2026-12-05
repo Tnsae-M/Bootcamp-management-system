@@ -16,6 +16,7 @@ export interface Session {
   endTime?: string;
   durationH?: number;
   status: SessionStatus | string;
+  rejectionNote?: string | null;
   instructor?: User;
   attendanceCode?: AttendanceCode | null;
   bootcamp?: {

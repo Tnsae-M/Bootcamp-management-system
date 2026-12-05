@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   Plus,
@@ -9,6 +10,7 @@ import {
   Eye,
   Edit2,
   Trash2,
+  ArrowRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppSelector } from '@/app/hooks';
@@ -28,6 +30,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AdminBootcamps() {
+  const navigate = useNavigate();
   const { user: currentUser, activeRole } = useAppSelector((state) => state.auth);
   const [bootcamps, setBootcamps] = useState<Bootcamp[]>([]);
   const [divisions, setDivisions] = useState<Division[]>([]);
@@ -329,7 +332,11 @@ export default function AdminBootcamps() {
       ) : (
         <div className="space-y-3">
           {bootcamps.map((bc) => (
-            <Card key={bc.id}>
+            <Card
+              key={bc.id}
+              onClick={() => navigate(`/dashboard/admin/bootcamps/${bc.id}`)}
+              className="cursor-pointer transition-colors hover:border-[var(--foreground)]/30"
+            >
               <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
@@ -366,7 +373,18 @@ export default function AdminBootcamps() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                <div
+                  className="flex flex-wrap items-center gap-2 self-start sm:self-center"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <Button
+                    size="sm"
+                    className="h-8 text-xs px-3"
+                    onClick={() => navigate(`/dashboard/admin/bootcamps/${bc.id}`)}
+                  >
+                    Manage Cohort
+                    <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="sm"

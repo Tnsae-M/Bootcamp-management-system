@@ -19,26 +19,44 @@ describe('Navigation Seam - getNavForRole', () => {
     const nav = getNavForRole('SUPER_ADMIN');
     expect(nav).toBeDefined();
     expect(nav.length).toBeGreaterThan(0);
-    const allLabels = nav.flatMap((s) => s.items.map((i) => i.label));
+    const allItems = nav.flatMap((s) => s.items);
+    const allLabels = allItems.map((i) => i.label);
     expect(allLabels).toContain('Dashboard');
     expect(allLabels).toContain('Divisions');
     expect(allLabels).toContain('Bootcamps');
+    expect(allLabels).toContain('Sessions');
     expect(allLabels).toContain('Users');
     expect(allLabels).toContain('Reports');
     expect(allLabels).toContain('Audit Log');
+
+    const sessionsItem = allItems.find((i) => i.label === 'Sessions');
+    expect(sessionsItem).toMatchObject({
+      label: 'Sessions',
+      to: '/dashboard/admin/sessions',
+      icon: CalendarDays,
+    });
   });
 
   it('returns division-scoped navigation structure for DIVISION_ADMIN without Divisions or Audit Log', () => {
     const nav = getNavForRole('DIVISION_ADMIN');
-    const allLabels = nav.flatMap((s) => s.items.map((i) => i.label));
+    const allItems = nav.flatMap((s) => s.items);
+    const allLabels = allItems.map((i) => i.label);
     expect(allLabels).toContain('Dashboard');
     expect(allLabels).toContain('Bootcamps');
+    expect(allLabels).toContain('Sessions');
     expect(allLabels).toContain('Users');
     expect(allLabels).toContain('Enrollments');
     expect(allLabels).toContain('Reports');
     expect(allLabels).toContain('Notifications');
     expect(allLabels).not.toContain('Divisions');
     expect(allLabels).not.toContain('Audit Log');
+
+    const sessionsItem = allItems.find((i) => i.label === 'Sessions');
+    expect(sessionsItem).toMatchObject({
+      label: 'Sessions',
+      to: '/dashboard/admin/sessions',
+      icon: CalendarDays,
+    });
   });
 
   it('returns instructor navigation structure for INSTRUCTOR', () => {
