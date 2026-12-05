@@ -5,6 +5,7 @@ import authReducer, {
   clearError,
   setToken,
   fetchCurrentUser,
+  login,
   updateProfile,
 } from '../features/auth/authSlice';
 import { authService } from '../services/auth.service';
@@ -111,6 +112,138 @@ describe('Auth Redux Slice', () => {
 
     await store.dispatch(updateProfile({ telegramUsername: 'helen_csec' }));
     expect(store.getState().auth.user?.telegramUsername).toBe('helen_csec');
+  });
+
+  it('auto-promotes stored GUEST activeRole to STUDENT on session refresh when STUDENT is present in user.roles', async () => {
+    const mockUser = {
+      id: 'u-g2',
+      fullName: 'Promoted Student',
+      email: 'promoted@csec.astu.edu.et',
+      isEmailVerified: true,
+      roles: ['GUEST', 'STUDENT'],
+    };
+    vi.spyOn(authService, 'getSession').mockResolvedValue({
+      authenticated: true,
+      accessToken: 'refreshed-token',
+      user: mockUser,
+    });
+
+    const store = configureStore({
+      reducer: { auth: authReducer },
+      preloadedState: {
+        auth: {
+          ...initialTestState,
+          activeRole: 'GUEST',
+        },
+      },
+    });
+
+    await store.dispatch(fetchCurrentUser());
+    expect(store.getState().auth.activeRole).toBe('STUDENT');
+  });
+
+  it('auto-promotes stored GUEST activeRole to STUDENT on login when STUDENT is present in user.roles', async () => {
+    const mockUser = {
+      id: 'u-g3',
+      fullName: 'Admitted Guest',
+      email: 'admitted@csec.astu.edu.et',
+      isEmailVerified: true,
+      roles: ['GUEST', 'STUDENT'],
+    };
+    vi.spyOn(authService, 'login').mockResolvedValue({
+      user: mockUser,
+      tokens: { accessToken: 'login-token' },
+    });
+
+    const store = configureStore({
+      reducer: { auth: authReducer },
+      preloadedState: {
+        auth: {
+          ...initialTestState,
+          activeRole: 'GUEST',
+        },
+      },
+    });
+
+    await store.dispatch(login({ email: 'admitted@csec.astu.edu.et', password: 'secret' }));
+    expect(store.getState().auth.activeRole).toBe('STUDENT');
+  });
+
+  it('validates stored activeRole against user.roles (resets invalid role, preserves valid non-GUEST role)', async () => {
+    const guestOnlyUser = {
+      id: 'u-g4',
+      fullName: 'Guest User',
+      email: 'guest@csec.astu.edu.et',
+      isEmailVerified: true,
+      roles: ['GUEST'],
+    };
+    vi.spyOn(authService, 'getSession').mockResolvedValue({
+      authenticated: true,
+      accessToken: 'guest-token',
+      user: guestOnlyUser,
+    });
+
+    const invalidRoleStore = configureStore({
+      reducer: { auth: authReducer },
+      preloadedState: {
+        auth: {
+          ...initialTestState,
+          activeRole: 'INSTRUCTOR',
+        },
+      },
+    });
+
+    await invalidRoleStore.dispatch(fetchCurrentUser());
+    expect(invalidRoleStore.getState().auth.activeRole).toBe('GUEST');
+
+    const instructorStudentUser = {
+      id: 'u-i1',
+      fullName: 'Instructor User',
+      email: 'instructor@csec.astu.edu.et',
+      isEmailVerified: true,
+      roles: ['INSTRUCTOR', 'STUDENT'],
+    };
+    vi.spyOn(authService, 'getSession').mockResolvedValue({
+      authenticated: true,
+      accessToken: 'inst-token',
+      user: instructorStudentUser,
+    });
+
+    const validRoleStore = configureStore({
+      reducer: { auth: authReducer },
+      preloadedState: {
+        auth: {
+          ...initialTestState,
+          activeRole: 'INSTRUCTOR',
+        },
+      },
+    });
+
+    await validRoleStore.dispatch(fetchCurrentUser());
+    expect(validRoleStore.getState().auth.activeRole).toBe('INSTRUCTOR');
+  });
+
+  it('allows multi-role STUDENT+GUEST user to explicitly switch activeRole to GUEST', () => {
+    const store = configureStore({
+      reducer: { auth: authReducer },
+      preloadedState: {
+        auth: {
+          ...initialTestState,
+          user: {
+            id: 'u-multi',
+            fullName: 'Multi Role',
+            email: 'multi@csec.astu.edu.et',
+            isEmailVerified: true,
+            roles: ['GUEST', 'STUDENT'],
+          },
+          isAuthenticated: true,
+          activeRole: 'STUDENT',
+        },
+      },
+    });
+
+    store.dispatch(setActiveRole('GUEST'));
+    expect(store.getState().auth.activeRole).toBe('GUEST');
   });
 });
 

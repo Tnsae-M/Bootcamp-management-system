@@ -5,10 +5,12 @@ import {
   transitionBootcampStatus,
   updateBootcampWeights,
   screenApplicant,
+  screenApplicantAction,
   updateBootcamp,
   deleteBootcamp,
   BOOTCAMP_STATUSES
 } from "../src/modules/bootcamps/bootcamp.service.js";
+import { normalizeScreenPayload } from "../src/modules/bootcamps/bootcamp.controller.js";
 
 describe("bootcamps.service - Date & Weight Validation", () => {
   test("validates startDate is before endDate (400 if invalid)", () => {
@@ -228,6 +230,223 @@ describe("bootcamps.service - Edit & Delete/Archive Actions", () => {
       where: { id: "bc-active" },
       data: { status: "ARCHIVED" },
       include: { division: true },
+    });
+  });
+});
+
+describe("bootcamps.service - screenApplicantAction (Guest-to-Student admission)", () => {
+  const buildMockDb = (enrollmentOverride = {}) => {
+    const baseEnrollment = {
+      id: "enr-1",
+      userId: "usr-guest-1",
+      bootcampId: "bc-1",
+      status: "APPLICANT",
+      user: {
+        id: "usr-guest-1",
+        fullName: "Helen Berhanu",
+        email: "helen@csec.astu.edu.et",
+        department: null,
+      },
+      bootcamp: {
+        id: "bc-1",
+        title: "Fullstack Web Bootcamp",
+        divisionId: "div-dev",
+      },
+      ...enrollmentOverride,
+    };
+
+    const tx = {
+      enrollment: {
+        findUnique: vi.fn().mockResolvedValue(baseEnrollment),
+        update: vi.fn().mockImplementation(async ({ data }) => ({
+          ...baseEnrollment,
+          ...data,
+        })),
+      },
+      userRoleAssignment: {
+        upsert: vi.fn().mockResolvedValue({
+          id: "ura-student-1",
+          userId: baseEnrollment.userId,
+          role: "STUDENT",
+          scopeType: "BOOTCAMP",
+          scopeId: baseEnrollment.bootcampId,
+        }),
+        delete: vi.fn(),
+        deleteMany: vi.fn(),
+      },
+      user: {
+        update: vi.fn().mockResolvedValue({
+          ...baseEnrollment.user,
+          department: baseEnrollment.bootcamp.divisionId,
+        }),
+      },
+      notification: {
+        create: vi.fn().mockResolvedValue({ id: "notif-1" }),
+      },
+    };
+
+    const prismaMock = {
+      $transaction: vi.fn(async (cb) => cb(tx)),
+    };
+
+    return { prismaMock, tx, baseEnrollment };
+  };
+
+  test("ACCEPT transitions APPLICANT to STUDENT, upserts BOOTCAMP-scoped STUDENT role while retaining GUEST, sets empty department, and creates notification inside $transaction", async () => {
+    const { prismaMock, tx } = buildMockDb();
+
+    const updated = await screenApplicantAction("enr-1", "ACCEPT", "admin-1", undefined, {
+      bootcampId: "bc-1",
+      prisma: prismaMock,
+    });
+
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    expect(updated.status).toBe("STUDENT");
+    expect(tx.enrollment.update).toHaveBeenCalledWith({
+      where: { id: "enr-1" },
+      data: { status: "STUDENT" },
+      include: { user: true, bootcamp: true },
+    });
+    expect(tx.userRoleAssignment.upsert).toHaveBeenCalledWith({
+      where: {
+        userId_role_scopeType_scopeId: {
+          userId: "usr-guest-1",
+          role: "STUDENT",
+          scopeType: "BOOTCAMP",
+          scopeId: "bc-1",
+        },
+      },
+      update: {},
+      create: {
+        userId: "usr-guest-1",
+        role: "STUDENT",
+        scopeType: "BOOTCAMP",
+        scopeId: "bc-1",
+      },
+    });
+    expect(tx.userRoleAssignment.delete).not.toHaveBeenCalled();
+    expect(tx.userRoleAssignment.deleteMany).not.toHaveBeenCalled();
+    expect(tx.user.update).toHaveBeenCalledWith({
+      where: { id: "usr-guest-1" },
+      data: { department: "div-dev" },
+    });
+    expect(tx.notification.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          userId: "usr-guest-1",
+          channel: "IN_APP",
+          eventType: "APPLICATION_ACCEPTED",
+        }),
+      })
+    );
+  });
+
+  test("ACCEPT keeps existing user.department when already set", async () => {
+    const { prismaMock, tx } = buildMockDb({
+      user: {
+        id: "usr-guest-1",
+        fullName: "Helen Berhanu",
+        email: "helen@csec.astu.edu.et",
+        department: "div-cyber",
+      },
+    });
+
+    await screenApplicantAction("enr-1", "ACCEPT", "admin-1", undefined, {
+      bootcampId: "bc-1",
+      prisma: prismaMock,
+    });
+
+    expect(tx.user.update).not.toHaveBeenCalled();
+  });
+
+  test("REJECT transitions APPLICANT to APPLICANT_REJECTED without granting STUDENT role and creates notification", async () => {
+    const { prismaMock, tx } = buildMockDb();
+
+    const updated = await screenApplicantAction(
+      "enr-1",
+      "REJECT",
+      "admin-1",
+      "Missing prerequisites",
+      {
+        bootcampId: "bc-1",
+        prisma: prismaMock,
+      }
+    );
+
+    expect(updated.status).toBe("APPLICANT_REJECTED");
+    expect(tx.userRoleAssignment.upsert).not.toHaveBeenCalled();
+    expect(tx.user.update).not.toHaveBeenCalled();
+    expect(tx.notification.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          userId: "usr-guest-1",
+          channel: "IN_APP",
+          eventType: "APPLICATION_REJECTED",
+        }),
+      })
+    );
+  });
+
+  test("rejects cross-Bootcamp enrollmentId mismatch", async () => {
+    const { prismaMock, tx } = buildMockDb({ bootcampId: "bc-other" });
+
+    await expect(
+      screenApplicantAction("enr-1", "ACCEPT", "admin-1", undefined, {
+        bootcampId: "bc-1",
+        prisma: prismaMock,
+      })
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: expect.stringMatching(/does not belong to this bootcamp/i),
+    });
+
+    expect(tx.enrollment.update).not.toHaveBeenCalled();
+    expect(tx.userRoleAssignment.upsert).not.toHaveBeenCalled();
+  });
+
+  test("rejects screening enrollment that is not in APPLICANT status", async () => {
+    const { prismaMock, tx } = buildMockDb({ status: "STUDENT" });
+
+    await expect(
+      screenApplicantAction("enr-1", "ACCEPT", "admin-1", undefined, {
+        bootcampId: "bc-1",
+        prisma: prismaMock,
+      })
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: expect.stringMatching(/Only APPLICANT enrollments can be screened/i),
+    });
+
+    expect(tx.enrollment.update).not.toHaveBeenCalled();
+  });
+
+  test("controller normalizes canonical and legacy { status, note } payloads to ACCEPT/REJECT", () => {
+    expect(
+      normalizeScreenPayload({ enrollmentId: "enr-1", decision: "ACCEPT", reason: "Great fit" })
+    ).toEqual({
+      enrollmentId: "enr-1",
+      decision: "ACCEPT",
+      reason: "Great fit",
+    });
+
+    expect(
+      normalizeScreenPayload({ enrollmentId: "enr-1", status: "STUDENT", note: "Strong portfolio" })
+    ).toEqual({
+      enrollmentId: "enr-1",
+      decision: "ACCEPT",
+      reason: "Strong portfolio",
+    });
+
+    expect(
+      normalizeScreenPayload({
+        enrollmentId: "enr-2",
+        status: "APPLICANT_REJECTED",
+        note: "Not ready yet",
+      })
+    ).toEqual({
+      enrollmentId: "enr-2",
+      decision: "REJECT",
+      reason: "Not ready yet",
     });
   });
 });

@@ -25,7 +25,10 @@ export const enrollmentsService = {
     return res.data ?? res;
   },
 
-  screenApplicant: async (bootcampId: string, payload: { enrollmentId: string; status: string; note?: string }): Promise<any> => {
+  screenApplicant: async (
+    bootcampId: string,
+    payload: { enrollmentId: string; decision: 'ACCEPT' | 'REJECT'; reason?: string }
+  ): Promise<any> => {
     return apiClient.post(`/bootcamps/${bootcampId}/screen`, payload);
   },
 };

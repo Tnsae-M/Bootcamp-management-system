@@ -1,15 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ClipboardList,
   UserCheck,
   UserX,
   ExternalLink,
   Loader2,
-  CheckCircle2,
-  XCircle,
-  FileText,
-  Clock,
-  Filter,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { enrollmentsService } from '@/services/enrollments.service';
@@ -17,11 +12,7 @@ import { bootcampsService } from '@/services/bootcamps.service';
 import { Enrollment, Bootcamp } from '@/types';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusBadge } from '@/components/common/StatusBadge';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import { FormField } from '@/components/ui/form-field';
-import { Modal } from '@/components/ui/modal';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -31,13 +22,7 @@ export default function AdminEnrollments() {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingEnrollments, setLoadingEnrollments] = useState(false);
-
-  // Screening Modal
-  const [screenModalOpen, setScreenModalOpen] = useState(false);
-  const [selectedEnr, setSelectedEnr] = useState<Enrollment | null>(null);
-  const [screeningStatus, setScreeningStatus] = useState<string>('STUDENT');
-  const [screeningNote, setScreeningNote] = useState<string>('');
-  const [submittingScreen, setSubmittingScreen] = useState(false);
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
   useEffect(() => {
     loadBootcamps();
@@ -72,32 +57,26 @@ export default function AdminEnrollments() {
     }
   };
 
-  const openScreeningModal = (enr: Enrollment, defaultStatus: string = 'STUDENT') => {
-    setSelectedEnr(enr);
-    setScreeningStatus(defaultStatus);
-    setScreeningNote('');
-    setScreenModalOpen(true);
-  };
+  const handleScreen = async (enr: Enrollment, decision: 'ACCEPT' | 'REJECT') => {
+    if (!selectedBootcampId || processingId) return;
 
-  const handleScreenSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedEnr || !selectedBootcampId) return;
-
-    setSubmittingScreen(true);
+    setProcessingId(enr.id);
     try {
       await enrollmentsService.screenApplicant(selectedBootcampId, {
-        enrollmentId: selectedEnr.id,
-        status: screeningStatus,
-        note: screeningNote.trim() || undefined,
+        enrollmentId: enr.id,
+        decision,
       });
 
-      toast.success(`Applicant status updated to ${screeningStatus}`);
-      setScreenModalOpen(false);
-      loadEnrollments(selectedBootcampId);
+      toast.success(
+        decision === 'ACCEPT'
+          ? `${enr.user?.fullName || 'Applicant'} admitted as Student`
+          : `${enr.user?.fullName || 'Applicant'} rejected`
+      );
+      await loadEnrollments(selectedBootcampId);
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to screen applicant');
     } finally {
-      setSubmittingScreen(false);
+      setProcessingId(null);
     }
   };
 
@@ -196,23 +175,41 @@ export default function AdminEnrollments() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-right space-x-1.5">
-                    <Button
-                      size="sm"
-                      className="h-7 text-xs px-2.5 bg-green-600 hover:bg-green-700 text-white"
-                      onClick={() => openScreeningModal(enr, 'STUDENT')}
-                    >
-                      <UserCheck className="mr-1 h-3 w-3" />
-                      Admit
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-7 text-xs px-2.5 text-red-600 hover:text-red-700 hover:bg-red-500/10"
-                      onClick={() => openScreeningModal(enr, 'APPLICANT_REJECTED')}
-                    >
-                      <UserX className="mr-1 h-3 w-3" />
-                      Reject
-                    </Button>
+                    {enr.status?.toUpperCase() === 'APPLICANT' ? (
+                      <>
+                        <Button
+                          size="sm"
+                          disabled={processingId !== null}
+                          className="h-7 text-xs px-2.5 bg-green-600 hover:bg-green-700 text-white"
+                          onClick={() => handleScreen(enr, 'ACCEPT')}
+                        >
+                          {processingId === enr.id ? (
+                            <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                          ) : (
+                            <UserCheck className="mr-1 h-3 w-3" />
+                          )}
+                          Admit
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={processingId !== null}
+                          className="h-7 text-xs px-2.5 text-red-600 hover:text-red-700 hover:bg-red-500/10"
+                          onClick={() => handleScreen(enr, 'REJECT')}
+                        >
+                          {processingId === enr.id ? (
+                            <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                          ) : (
+                            <UserX className="mr-1 h-3 w-3" />
+                          )}
+                          Reject
+                        </Button>
+                      </>
+                    ) : (
+                      <span className="text-[11px] font-medium text-[var(--muted-foreground)]">
+                        Screened
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -220,48 +217,6 @@ export default function AdminEnrollments() {
           </table>
         </div>
       )}
-
-      {/* Screen Modal */}
-      <Modal
-        isOpen={screenModalOpen}
-        onClose={() => setScreenModalOpen(false)}
-        title={`Admissions Decision: ${selectedEnr?.user?.fullName || 'Candidate'}`}
-        subtitle="Confirm candidate status for this cohort"
-        size="md"
-      >
-        <form onSubmit={handleScreenSubmit} className="space-y-4">
-          <FormField label="Screening Status" required>
-            <select
-              value={screeningStatus}
-              onChange={(e) => setScreeningStatus(e.target.value)}
-              className="w-full rounded-md border border-[var(--input)] bg-[var(--background)] p-2 text-sm text-[var(--foreground)]"
-            >
-              <option value="STUDENT">Admit as Enrolled Student (STUDENT)</option>
-              <option value="APPLICANT_REJECTED">Decline Application (APPLICANT_REJECTED)</option>
-              <option value="APPLICANT">Keep in Review (APPLICANT)</option>
-            </select>
-          </FormField>
-
-          <FormField label="Admissions Note / Internal Feedback (Optional)">
-            <Textarea
-              rows={3}
-              placeholder="Candidate demonstrated prerequisite proficiency in screening quiz..."
-              value={screeningNote}
-              onChange={(e) => setScreeningNote(e.target.value)}
-              disabled={submittingScreen}
-            />
-          </FormField>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setScreenModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={submittingScreen}>
-              {submittingScreen ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : 'Record Decision'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 }
