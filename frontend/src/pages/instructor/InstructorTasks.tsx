@@ -48,7 +48,21 @@ export default function InstructorTasks() {
     description: '',
     deadline: '',
     maxScore: 100,
+    milestoneNumber: 1 as number | string,
+    peerReviewRequired: true,
   });
+
+  const getNextMilestoneNumber = (bootcampId: string, taskList: Task[] = tasks): number => {
+    const milestones = taskList.filter(
+      (t) => t.bootcampId === bootcampId && t.type === 'GROUP_MILESTONE'
+    );
+    if (milestones.length === 0) return 1;
+    const maxExisting = milestones.reduce(
+      (max, t) => Math.max(max, Number(t.milestoneNumber) || 0),
+      0
+    );
+    return maxExisting > 0 ? maxExisting + 1 : milestones.length + 1;
+  };
 
   useEffect(() => {
     loadTasks();
@@ -65,7 +79,12 @@ export default function InstructorTasks() {
       setTasks(taskList);
       setBootcamps(assignedBootcamps);
       if (assignedBootcamps.length > 0 && !taskForm.bootcampId) {
-        setTaskForm((prev) => ({ ...prev, bootcampId: assignedBootcamps[0].id }));
+        const defaultBcId = assignedBootcamps[0].id;
+        setTaskForm((prev) => ({
+          ...prev,
+          bootcampId: defaultBcId,
+          milestoneNumber: getNextMilestoneNumber(defaultBcId, taskList),
+        }));
       }
     } catch {
       toast.error('Failed to load tasks bank');
@@ -84,27 +103,45 @@ export default function InstructorTasks() {
       toast.error('Please select a target bootcamp');
       return;
     }
+    if (taskForm.type === 'GROUP_MILESTONE') {
+      const parsedMilestone = Number(taskForm.milestoneNumber);
+      if (!Number.isInteger(parsedMilestone) || parsedMilestone < 1) {
+        toast.error('Milestone number must be a positive integer');
+        return;
+      }
+    }
 
     setCreating(true);
     try {
       await tasksService.createTask({
-        ...taskForm,
+        bootcampId: taskForm.bootcampId,
         title: taskForm.title.trim(),
+        type: taskForm.type,
+        submissionType: taskForm.submissionType,
         description: taskForm.description.trim() || undefined,
         deadline: taskForm.deadline ? new Date(taskForm.deadline).toISOString() : new Date().toISOString(),
         maxScore: Number(taskForm.maxScore) || 100,
+        ...(taskForm.type === 'GROUP_MILESTONE'
+          ? {
+              milestoneNumber: Number(taskForm.milestoneNumber),
+              peerReviewRequired: Boolean(taskForm.peerReviewRequired),
+            }
+          : {}),
       });
 
       toast.success('Task created and published!');
       setCreateModalOpen(false);
+      const resetBootcampId = bootcamps[0]?.id || '';
       setTaskForm({
-        bootcampId: bootcamps[0]?.id || '',
+        bootcampId: resetBootcampId,
         title: '',
         type: 'INDIVIDUAL',
         submissionType: 'GITHUB_LINK',
         description: '',
         deadline: '',
         maxScore: 100,
+        milestoneNumber: getNextMilestoneNumber(resetBootcampId),
+        peerReviewRequired: true,
       });
       loadTasks();
     } catch (err: any) {
@@ -198,6 +235,9 @@ export default function InstructorTasks() {
                     <span className="font-bold text-sm text-[var(--foreground)]">{task.title}</span>
                     <span className="rounded-md bg-[var(--muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--muted-foreground)]">
                       {task.type?.replace(/_/g, ' ')}
+                      {task.type === 'GROUP_MILESTONE' && task.milestoneNumber
+                        ? ` #${task.milestoneNumber}`
+                        : ''}
                     </span>
                     <span className="text-xs font-semibold text-green-600 dark:text-green-400">
                       {task.maxScore} pts
@@ -259,7 +299,14 @@ export default function InstructorTasks() {
           <FormField label="Target Bootcamp" required>
             <select
               value={taskForm.bootcampId}
-              onChange={(e) => setTaskForm({ ...taskForm, bootcampId: e.target.value })}
+              onChange={(e) => {
+                const nextBootcampId = e.target.value;
+                setTaskForm({
+                  ...taskForm,
+                  bootcampId: nextBootcampId,
+                  milestoneNumber: getNextMilestoneNumber(nextBootcampId),
+                });
+              }}
               className="w-full rounded-md border border-[var(--input)] bg-[var(--background)] p-2 text-sm text-[var(--foreground)]"
             >
               {bootcamps.map((b) => (
@@ -283,7 +330,17 @@ export default function InstructorTasks() {
             <FormField label="Task Scope" required>
               <select
                 value={taskForm.type}
-                onChange={(e) => setTaskForm({ ...taskForm, type: e.target.value })}
+                onChange={(e) => {
+                  const nextType = e.target.value;
+                  setTaskForm({
+                    ...taskForm,
+                    type: nextType,
+                    milestoneNumber:
+                      nextType === 'GROUP_MILESTONE'
+                        ? getNextMilestoneNumber(taskForm.bootcampId)
+                        : taskForm.milestoneNumber,
+                  });
+                }}
                 className="w-full rounded-md border border-[var(--input)] bg-[var(--background)] p-2 text-sm text-[var(--foreground)]"
               >
                 <option value="INDIVIDUAL">Individual Deliverable</option>
@@ -303,6 +360,42 @@ export default function InstructorTasks() {
               </select>
             </FormField>
           </div>
+
+          {taskForm.type === 'GROUP_MILESTONE' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-[var(--border)] bg-[var(--muted)]/40 p-3">
+              <FormField label="Milestone Number" required>
+                <Input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={taskForm.milestoneNumber}
+                  onChange={(e) =>
+                    setTaskForm({
+                      ...taskForm,
+                      milestoneNumber: e.target.value === '' ? '' : Number(e.target.value),
+                    })
+                  }
+                  required
+                  disabled={creating}
+                />
+              </FormField>
+
+              <FormField label="Peer Review" hint="Require group members to review each other">
+                <label className="flex items-center gap-2 pt-2 text-sm text-[var(--foreground)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={taskForm.peerReviewRequired}
+                    onChange={(e) =>
+                      setTaskForm({ ...taskForm, peerReviewRequired: e.target.checked })
+                    }
+                    disabled={creating}
+                    className="h-4 w-4 rounded border-[var(--input)]"
+                  />
+                  <span>Require Peer Review</span>
+                </label>
+              </FormField>
+            </div>
+          )}
 
           <FormField label="Instructions & Rubric Overview">
             <Textarea

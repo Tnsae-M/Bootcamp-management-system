@@ -36,14 +36,15 @@ export const submitCode = async (req, res, next) => {
 
 export const overrideAttendance = async (req, res, next) => {
   try {
-    const { sessionId, userId, status, note } = req.body;
+    const { sessionId, userId, status, note, overrideNote } = req.body;
+    const effectiveNote = overrideNote ?? note;
     const actorId = req.user.id || req.user.userId;
     const record = await attendanceService.overrideAttendance(
       sessionId,
       userId,
       actorId,
       status,
-      note
+      effectiveNote
     );
     return res.status(200).json({
       success: true,

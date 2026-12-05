@@ -35,19 +35,21 @@ export const feedbackService = {
 };
 
 export const resourcesService = {
-  getResources: async (sessionId?: string): Promise<any[]> => {
-    if (!sessionId) return [];
-    const res: any = await apiClient.get(`/resources/session/${sessionId}`);
+  getResources: async (bootcampId?: string, sessionId?: string): Promise<any[]> => {
+    const params: Record<string, string> = {};
+    if (bootcampId) params.bootcampId = bootcampId;
+    if (sessionId) params.sessionId = sessionId;
+    const res: any = await apiClient.get('/resources', { params });
     const data = res.data ?? res;
     return Array.isArray(data) ? data : data?.resources || [];
   },
 
   uploadResource: async (formData: FormData, sessionId?: string): Promise<any> => {
     const targetSessionId = sessionId || (formData.get('sessionId') as string);
-    if (!targetSessionId) {
-      throw new Error('sessionId is required to upload a resource');
-    }
-    return apiClient.post(`/resources/session/${targetSessionId}`, formData, {
+    const endpoint = targetSessionId
+      ? `/resources/session/${targetSessionId}`
+      : '/resources';
+    return apiClient.post(endpoint, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },
