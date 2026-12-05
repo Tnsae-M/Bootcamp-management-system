@@ -71,6 +71,43 @@ describe("tasks.service - validateTaskDefinition", () => {
         milestoneNumber: 0 // Non-positive!
       })
     ).toThrow("milestoneNumber must be a positive integer");
+
+    expect(() =>
+      validateTaskDefinition({
+        bootcampId: "bc-dev-2026",
+        type: "GROUP_MILESTONE",
+        title: "Empty Milestone String",
+        submissionType: "GITHUB_LINK",
+        deadline: futureDeadline,
+        maxScore: 100,
+        milestoneNumber: ""
+      })
+    ).toThrow("milestoneNumber is required for GROUP_MILESTONE tasks");
+
+    expect(() =>
+      validateTaskDefinition({
+        bootcampId: "bc-dev-2026",
+        type: "GROUP_MILESTONE",
+        title: "Fractional Milestone",
+        submissionType: "GITHUB_LINK",
+        deadline: futureDeadline,
+        maxScore: 100,
+        milestoneNumber: 1.5
+      })
+    ).toThrow("milestoneNumber must be a positive integer");
+
+    const coerced = validateTaskDefinition({
+      bootcampId: "bc-dev-2026",
+      type: "GROUP_MILESTONE",
+      title: "Numeric String Milestone",
+      submissionType: "GITHUB_LINK",
+      deadline: futureDeadline,
+      maxScore: 100,
+      milestoneNumber: "2",
+      peerReviewRequired: false
+    });
+    expect(coerced.milestoneNumber).toBe(2);
+    expect(coerced.peerReviewRequired).toBe(false);
   });
 
   test("rejects deadlines that are in the past or right now (400)", () => {

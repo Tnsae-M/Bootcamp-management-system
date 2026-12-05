@@ -42,6 +42,7 @@ export default function InstructorAttendance() {
   const [selectedRecord, setSelectedRecord] = useState<AttendanceRecord | null>(null);
   const [newStatus, setNewStatus] = useState<string>('PRESENT');
   const [overrideNote, setOverrideNote] = useState<string>('');
+  const [noteError, setNoteError] = useState<string>('');
   const [submittingOverride, setSubmittingOverride] = useState(false);
 
   useEffect(() => {
@@ -85,6 +86,7 @@ export default function InstructorAttendance() {
     setSelectedRecord(record);
     setNewStatus(record.status || 'PRESENT');
     setOverrideNote(record.overrideNote || '');
+    setNoteError('');
     setOverrideModalOpen(true);
   };
 
@@ -92,13 +94,19 @@ export default function InstructorAttendance() {
     e.preventDefault();
     if (!selectedRecord) return;
 
+    if (newStatus === 'EXCUSED' && !overrideNote.trim()) {
+      setNoteError('A justification note is required when marking attendance as EXCUSED');
+      return;
+    }
+
+    setNoteError('');
     setSubmittingOverride(true);
     try {
       await attendanceService.overrideAttendance({
         sessionId: selectedRecord.sessionId || selectedSessionId,
         userId: selectedRecord.userId,
         status: newStatus,
-        overrideNote: overrideNote || undefined,
+        overrideNote: overrideNote.trim() || undefined,
       });
       toast.success('Attendance override recorded');
       setOverrideModalOpen(false);
@@ -257,7 +265,10 @@ export default function InstructorAttendance() {
           <FormField label="Updated Status" required>
             <select
               value={newStatus}
-              onChange={(e) => setNewStatus(e.target.value)}
+              onChange={(e) => {
+                setNewStatus(e.target.value);
+                if (e.target.value !== 'EXCUSED') setNoteError('');
+              }}
               className="w-full rounded-md border border-[var(--input)] bg-[var(--background)] p-2 text-sm text-[var(--foreground)]"
             >
               <option value="PRESENT">PRESENT</option>
@@ -267,12 +278,21 @@ export default function InstructorAttendance() {
             </select>
           </FormField>
 
-          <FormField label="Override Justification Note" hint="e.g. Official exam conflict, lab equipment issue">
+          <FormField
+            label="Override Justification Note"
+            required={newStatus === 'EXCUSED'}
+            error={noteError}
+            hint="e.g. Official exam conflict, lab equipment issue"
+          >
             <Textarea
               rows={3}
               placeholder="Provide reason for this manual attendance change..."
               value={overrideNote}
-              onChange={(e) => setOverrideNote(e.target.value)}
+              onChange={(e) => {
+                setOverrideNote(e.target.value);
+                if (noteError && e.target.value.trim()) setNoteError('');
+              }}
+              required={newStatus === 'EXCUSED'}
               disabled={submittingOverride}
             />
           </FormField>

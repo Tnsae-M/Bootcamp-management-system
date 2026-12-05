@@ -53,13 +53,25 @@ export const validateTaskDefinition = (data) => {
     throw buildError("Task type must be INDIVIDUAL or GROUP_MILESTONE", 400);
   }
 
+  let resolvedMilestoneNumber = null;
   if (normalizedType === "GROUP_MILESTONE") {
-    if (milestoneNumber === null || milestoneNumber === undefined) {
+    if (
+      milestoneNumber === null ||
+      milestoneNumber === undefined ||
+      (typeof milestoneNumber === "string" && milestoneNumber.trim() === "")
+    ) {
       throw buildError("milestoneNumber is required for GROUP_MILESTONE tasks", 400);
     }
-    if (typeof milestoneNumber !== "number" || milestoneNumber <= 0 || !Number.isInteger(milestoneNumber)) {
+    const parsedMilestone =
+      typeof milestoneNumber === "number"
+        ? milestoneNumber
+        : typeof milestoneNumber === "string"
+        ? Number(milestoneNumber.trim())
+        : NaN;
+    if (!Number.isInteger(parsedMilestone) || parsedMilestone <= 0) {
       throw buildError("milestoneNumber must be a positive integer", 400);
     }
+    resolvedMilestoneNumber = parsedMilestone;
   }
 
   const normalizedSub = String(submissionType).toUpperCase();
@@ -91,7 +103,7 @@ export const validateTaskDefinition = (data) => {
     submissionType: normalizedSub,
     deadline: due,
     maxScore,
-    milestoneNumber: normalizedType === "GROUP_MILESTONE" ? milestoneNumber : null,
+    milestoneNumber: resolvedMilestoneNumber,
     peerReviewRequired: normalizedType === "GROUP_MILESTONE" ? Boolean(peerReviewRequired) : false,
     allowLateSubmission: Boolean(allowLateSubmission),
     latePenaltyPercent,

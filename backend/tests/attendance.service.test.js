@@ -1,9 +1,12 @@
 import { describe, test, expect, vi, beforeEach } from "vitest";
-
 const mockSession = {
   findUnique: vi.fn(),
 };
 const mockAttendanceCode = {
+  upsert: vi.fn(),
+};
+const mockAttendanceRecord = {
+  findUnique: vi.fn(),
   upsert: vi.fn(),
 };
 
@@ -11,9 +14,11 @@ vi.mock("../src/config/prisma.js", () => ({
   default: {
     session: mockSession,
     attendanceCode: mockAttendanceCode,
+    attendanceRecord: mockAttendanceRecord,
   },
 }));
 
+const { default: prisma } = await import("../src/config/prisma.js");
 const {
   determineAttendanceStatus,
   verifyAndRecordAttendance,
@@ -21,6 +26,9 @@ const {
   submitCode,
   openWindow
 } = await import("../src/modules/attendance/attendance.service.js");
+const { overrideAttendance: overrideAttendanceController } = await import(
+  "../src/modules/attendance/attendance.controller.js"
+);
 
 describe("attendance.service - determineAttendanceStatus", () => {
   test("classifies attendance as PRESENT when submitted within the active window (<= 30 min)", () => {
@@ -205,5 +213,102 @@ describe("attendance.service - openWindow", () => {
     expect(result.code).toHaveLength(5);
     expect(result.windowMinutes).toBe(15);
     expect(result.expiresAt).toBeInstanceOf(Date);
+  });
+});
+
+describe("attendance.controller - overrideAttendance", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("accepts overrideNote when marking attendance as EXCUSED", async () => {
+    prisma.attendanceRecord.findUnique.mockResolvedValue({
+      id: "rec-1",
+      sessionId: "sess-1",
+      userId: "student-1",
+      status: "ABSENT",
+      overrideNote: null,
+    });
+    prisma.attendanceRecord.upsert.mockImplementation(async ({ update }) => ({
+      id: "rec-1",
+      sessionId: "sess-1",
+      userId: "student-1",
+      status: update.status,
+      overrideNote: update.overrideNote,
+    }));
+
+    const req = {
+      user: { id: "inst-1" },
+      body: {
+        sessionId: "sess-1",
+        userId: "student-1",
+        status: "EXCUSED",
+        overrideNote: "Medical letter verified",
+      },
+    };
+    const res = {
+      status: vi.fn().mockReturnThis(),
+      json: vi.fn().mockReturnThis(),
+    };
+    const next = vi.fn();
+
+    await overrideAttendanceController(req, res, next);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(prisma.attendanceRecord.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: {
+          status: "EXCUSED",
+          overrideNote: "Medical letter verified",
+        },
+      })
+    );
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: true,
+        data: expect.objectContaining({
+          status: "EXCUSED",
+          overrideNote: "Medical letter verified",
+        }),
+      })
+    );
+  });
+
+  test("still accepts legacy note field when overrideNote is absent", async () => {
+    prisma.attendanceRecord.findUnique.mockResolvedValue(null);
+    prisma.attendanceRecord.upsert.mockImplementation(async ({ create }) => ({
+      id: "rec-2",
+      ...create,
+    }));
+
+    const req = {
+      user: { id: "inst-1" },
+      body: {
+        sessionId: "sess-1",
+        userId: "student-2",
+        status: "EXCUSED",
+        note: "Official university event",
+      },
+    };
+    const res = {
+      status: vi.fn().mockReturnThis(),
+      json: vi.fn().mockReturnThis(),
+    };
+    const next = vi.fn();
+
+    await overrideAttendanceController(req, res, next);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: true,
+        data: expect.objectContaining({
+          status: "EXCUSED",
+          overrideNote: "Official university event",
+        }),
+      })
+    );
   });
 });
