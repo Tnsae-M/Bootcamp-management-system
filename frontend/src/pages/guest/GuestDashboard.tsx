@@ -14,6 +14,7 @@ import {
 import { toast } from 'sonner';
 import { bootcampsService } from '@/services/bootcamps.service';
 import { enrollmentsService } from '@/services/enrollments.service';
+import { filterOpenGuestBootcamps } from '@/utils/scope';
 import { Bootcamp, Enrollment } from '@/types';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -67,7 +68,9 @@ export default function GuestDashboard() {
 
   const appliedBootcampIds = new Set(myEnrollments.map((e) => e.bootcampId));
 
-  const filteredBootcamps = bootcamps.filter((bc) => {
+  const openBootcamps = filterOpenGuestBootcamps(bootcamps);
+
+  const filteredBootcamps = openBootcamps.filter((bc) => {
     const titleMatch = (bc.title || bc.name || '').toLowerCase().includes(searchQuery.toLowerCase());
     const divMatch = bc.division?.name?.toLowerCase().includes(searchQuery.toLowerCase());
     return titleMatch || divMatch;
@@ -140,7 +143,7 @@ export default function GuestDashboard() {
           />
         </div>
         <p className="text-xs text-[var(--muted-foreground)] self-start sm:self-center">
-          Showing {filteredBootcamps.length} of {bootcamps.length} bootcamps
+          Showing {filteredBootcamps.length} of {openBootcamps.length} open bootcamps
         </p>
       </div>
 

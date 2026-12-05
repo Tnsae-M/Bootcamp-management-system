@@ -162,13 +162,22 @@ export const createGroupAction = async ({ bootcampId, name, creatorId }) => {
   });
 };
 
-export const getGroupsByBootcamp = async (bootcampId) => {
-  return await prisma.group.findMany({
+export const getGroupsByBootcamp = async (bootcampId, { db = prisma } = {}) => {
+  return await db.group.findMany({
     where: { bootcampId },
     include: {
       members: {
         include: {
-          user: { select: { id: true, fullName: true, email: true, universityId: true } },
+          user: {
+            select: {
+              id: true,
+              fullName: true,
+              email: true,
+              universityId: true,
+              department: true,
+              telegramUsername: true,
+            },
+          },
         },
       },
       _count: { select: { submissions: true } },

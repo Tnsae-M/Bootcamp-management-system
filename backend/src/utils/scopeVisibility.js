@@ -1,5 +1,23 @@
 import prisma from "../config/prisma.js";
 
+const INACTIVE_STUDENT_BOOTCAMP_STATUSES = ["COMPLETED", "ARCHIVED"];
+
+const filterOutClosedStudentBootcampIds = async (bootcampIds, db) => {
+  const uniqueIds = [...new Set(bootcampIds)];
+  if (uniqueIds.length === 0 || !db?.bootcamp?.findMany) {
+    return uniqueIds;
+  }
+  const closed = await db.bootcamp.findMany({
+    where: {
+      id: { in: uniqueIds },
+      status: { in: INACTIVE_STUDENT_BOOTCAMP_STATUSES },
+    },
+    select: { id: true },
+  });
+  const closedSet = new Set((closed || []).map((b) => b.id));
+  return uniqueIds.filter((id) => !closedSet.has(id));
+};
+
 /**
  * Resolves the list of bootcampIds a requesting user is permitted to view
  * for scoped resources (sessions, tasks), or returns null if the user has
@@ -52,13 +70,20 @@ export const resolveVisibleBootcampIds = async (
   }
 
   if (normalizedActive === "STUDENT") {
-    const assigned = assignments
-      .filter((a) => a.role === "STUDENT" && a.scopeType === "BOOTCAMP" && a.scopeId)
-      .map((a) => a.scopeId);
+    const assigned = await filterOutClosedStudentBootcampIds(
+      assignments
+        .filter((a) => a.role === "STUDENT" && a.scopeType === "BOOTCAMP" && a.scopeId)
+        .map((a) => a.scopeId),
+      db
+    );
 
     if (userId && db?.enrollment) {
       const enrollments = await db.enrollment.findMany({
-        where: { userId, status: { in: ["STUDENT", "INDUCTED"] } },
+        where: {
+          userId,
+          status: { in: ["STUDENT", "INDUCTED"] },
+          bootcamp: { status: { notIn: INACTIVE_STUDENT_BOOTCAMP_STATUSES } },
+        },
         select: { bootcampId: true },
       });
       assigned.push(...enrollments.map((e) => e.bootcampId));
@@ -72,11 +97,18 @@ export const resolveVisibleBootcampIds = async (
     )
     .map((a) => a.scopeId);
 
-  const visible = new Set(
+  const nonStudentBootcampIds = assignments
+    .filter((a) => a.role !== "STUDENT" && a.scopeType === "BOOTCAMP" && a.scopeId)
+    .map((a) => a.scopeId);
+
+  const studentBootcampIds = await filterOutClosedStudentBootcampIds(
     assignments
-      .filter((a) => a.scopeType === "BOOTCAMP" && a.scopeId)
-      .map((a) => a.scopeId)
+      .filter((a) => a.role === "STUDENT" && a.scopeType === "BOOTCAMP" && a.scopeId)
+      .map((a) => a.scopeId),
+    db
   );
+
+  const visible = new Set([...nonStudentBootcampIds, ...studentBootcampIds]);
 
   if (divisionIds.length > 0 && db?.bootcamp) {
     const divBootcamps = await db.bootcamp.findMany({
@@ -91,7 +123,11 @@ export const resolveVisibleBootcampIds = async (
 
   if (!isInstructor && userId && db?.enrollment) {
     const enrollments = await db.enrollment.findMany({
-      where: { userId, status: { in: ["STUDENT", "INDUCTED"] } },
+      where: {
+        userId,
+        status: { in: ["STUDENT", "INDUCTED"] },
+        bootcamp: { status: { notIn: INACTIVE_STUDENT_BOOTCAMP_STATUSES } },
+      },
       select: { bootcampId: true },
     });
     enrollments.forEach((e) => visible.add(e.bootcampId));

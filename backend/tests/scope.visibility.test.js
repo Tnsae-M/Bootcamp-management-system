@@ -109,6 +109,51 @@ describe("scopeVisibility & Instructor Scoping (ADR-0017)", () => {
     const visible = await resolveVisibleBootcampIds(divAdmin, { db: mockDb });
     expect(visible).toEqual(["bc-cyber-2026", "bc-cyber-2025"]);
   });
+
+  test("STUDENT active visibility excludes COMPLETED and ARCHIVED bootcamps (Issue 4.5)", async () => {
+    const student = {
+      userId: "u-stu-active",
+      roles: ["STUDENT"],
+      roleAssignments: [
+        { role: "STUDENT", scopeType: "BOOTCAMP", scopeId: "bc-active" },
+        { role: "STUDENT", scopeType: "BOOTCAMP", scopeId: "bc-archived" },
+        { role: "STUDENT", scopeType: "BOOTCAMP", scopeId: "bc-completed" },
+      ],
+    };
+
+    const mockDb = {
+      bootcamp: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([{ id: "bc-archived" }, { id: "bc-completed" }]),
+      },
+      enrollment: {
+        findMany: vi.fn().mockResolvedValue([{ bootcampId: "bc-enrolled-active" }]),
+      },
+    };
+
+    const visible = await resolveVisibleBootcampIds(student, {
+      activeRole: "STUDENT",
+      db: mockDb,
+    });
+
+    expect(visible).toEqual(["bc-active", "bc-enrolled-active"]);
+    expect(mockDb.enrollment.findMany).toHaveBeenCalledWith({
+      where: {
+        userId: "u-stu-active",
+        status: { in: ["STUDENT", "INDUCTED"] },
+        bootcamp: { status: { notIn: ["COMPLETED", "ARCHIVED"] } },
+      },
+      select: { bootcampId: true },
+    });
+    expect(mockDb.bootcamp.findMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: ["bc-active", "bc-archived", "bc-completed"] },
+        status: { in: ["COMPLETED", "ARCHIVED"] },
+      },
+      select: { id: true },
+    });
+  });
 });
 
 describe("report.service & report.route - Scoped Division Analytics (Ticket #3)", () => {

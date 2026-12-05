@@ -1,4 +1,4 @@
-import type { Bootcamp, User, UserRoleAssignment } from '@/types';
+import type { Bootcamp, Enrollment, User, UserRoleAssignment } from '@/types';
 
 /**
  * Filters a list of bootcamps to only those assigned to the instructor
@@ -153,4 +153,35 @@ export function canDivisionAdminManageAssignment(
     scopeUpper === 'BOOTCAMP' &&
     Boolean(assignment.scopeId && managedBootcampIds.has(assignment.scopeId))
   );
+}
+
+const INACTIVE_STUDENT_BOOTCAMP_STATUSES = new Set(['COMPLETED', 'ARCHIVED']);
+const ACTIVE_STUDENT_ENROLLMENT_STATUSES = new Set(['STUDENT', 'INDUCTED']);
+
+/**
+ * Filters Student enrollments to active STUDENT/INDUCTED cohorts whose
+ * Bootcamp is neither COMPLETED nor ARCHIVED. Never falls back to rejected/dropped rows.
+ */
+export function filterActiveStudentEnrollments(enrollments: Enrollment[]): Enrollment[] {
+  return enrollments.filter((enr) => {
+    const enrStatus = String(enr.status || '').toUpperCase();
+    if (!ACTIVE_STUDENT_ENROLLMENT_STATUSES.has(enrStatus)) return false;
+    const bcStatus = String(enr.bootcamp?.status || '').toUpperCase();
+    return !INACTIVE_STUDENT_BOOTCAMP_STATUSES.has(bcStatus);
+  });
+}
+
+/**
+ * Filters Guest Bootcamp catalogue to only Bootcamps currently OPEN for applications.
+ */
+export function filterOpenGuestBootcamps(bootcamps: Bootcamp[]): Bootcamp[] {
+  return bootcamps.filter((bc) => String(bc.status || '').toUpperCase() === 'OPEN');
+}
+
+/**
+ * Normalizes a Telegram username (stripping leading `@` and whitespace) into a `https://t.me/` URL.
+ */
+export function buildTelegramUrl(username?: string | null): string | null {
+  const cleaned = String(username || '').trim().replace(/^@+/, '');
+  return cleaned ? `https://t.me/${cleaned}` : null;
 }

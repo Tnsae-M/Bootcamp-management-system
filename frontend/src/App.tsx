@@ -40,6 +40,7 @@ const InstructorNotifications = lazy(() => import('./pages/instructor/Instructor
 // Student pages
 const StudentDashboard    = lazy(() => import('./pages/student/StudentDashboard'));
 const StudentBootcamps    = lazy(() => import('./pages/student/StudentBootcamps'));
+const StudentBootcampDetail = lazy(() => import('./pages/student/StudentBootcampDetail'));
 const StudentSessions     = lazy(() => import('./pages/student/StudentSessions'));
 const StudentTasks        = lazy(() => import('./pages/student/StudentTasks'));
 const StudentProgress     = lazy(() => import('./pages/student/StudentProgress'));
@@ -175,6 +176,7 @@ export default function App() {
         >
           <Route index element={<StudentDashboard />} />
           <Route path="bootcamps"     element={<StudentBootcamps />} />
+          <Route path="bootcamps/:bootcampId" element={<StudentBootcampDetail />} />
           <Route path="sessions"      element={<StudentSessions />} />
           <Route path="tasks"         element={<StudentTasks />} />
           <Route path="progress"      element={<StudentProgress />} />

@@ -17,6 +17,9 @@ import {
   getDivisionSelectorState,
   getAdminDivisionIds,
   canDivisionAdminManageAssignment,
+  filterActiveStudentEnrollments,
+  filterOpenGuestBootcamps,
+  buildTelegramUrl,
 } from '../utils/scope';
 import {
   buildSessionProposalPayload,
@@ -25,7 +28,7 @@ import {
   sanitizeApiErrorMessage,
   getSessionPinState,
 } from '../utils/sessionForm';
-import type { Bootcamp, User } from '../types';
+import type { Bootcamp, Enrollment, User } from '../types';
 
 const bootcamps: Bootcamp[] = [
   { id: 'bc-cyber', divisionId: 'div-cyber', title: 'Cyber 2026', status: 'ACTIVE', attendanceWeight: 30, individualTaskWeight: 40, groupMilestoneWeight: 20, peerReviewWeight: 10 },
@@ -454,5 +457,77 @@ describe('AdminDashboard Role Partitioning Seam (Ticket #7)', () => {
     expect(mockServices.getActivities).toHaveBeenCalledWith(5);
     expect(mockServices.getDivisions).toHaveBeenCalled();
     expect(superData.activities).toHaveLength(1);
+  });
+});
+
+describe('filterActiveStudentEnrollments & filterOpenGuestBootcamps (Issue 4.5)', () => {
+  const makeEnrollment = (
+    id: string,
+    status: string,
+    bootcampStatus: string
+  ): Enrollment => ({
+    id,
+    userId: 'u-stu',
+    bootcampId: `bc-${id}`,
+    status,
+    bootcamp: {
+      id: `bc-${id}`,
+      divisionId: 'div-1',
+      title: `Bootcamp ${id}`,
+      status: bootcampStatus,
+      attendanceWeight: 30,
+      individualTaskWeight: 40,
+      groupMilestoneWeight: 20,
+      peerReviewWeight: 10,
+    },
+  });
+
+  it('keeps only STUDENT/INDUCTED enrollments whose bootcamp is not COMPLETED or ARCHIVED', () => {
+    const enrollments: Enrollment[] = [
+      makeEnrollment('1', 'STUDENT', 'ACTIVE'),
+      makeEnrollment('2', 'INDUCTED', 'ACTIVE'),
+      makeEnrollment('3', 'STUDENT', 'COMPLETED'),
+      makeEnrollment('4', 'INDUCTED', 'ARCHIVED'),
+      makeEnrollment('5', 'APPLICANT', 'OPEN'),
+      makeEnrollment('6', 'APPLICANT_REJECTED', 'ACTIVE'),
+      makeEnrollment('7', 'DROPPED', 'ACTIVE'),
+      makeEnrollment('8', 'NOT_INDUCTED', 'COMPLETED'),
+    ];
+
+    const result = filterActiveStudentEnrollments(enrollments);
+    expect(result.map((e) => e.id)).toEqual(['1', '2']);
+  });
+
+  it('returns an empty array without leaking rejected/dropped/applicant enrollments when none are active', () => {
+    const onlyInactive: Enrollment[] = [
+      makeEnrollment('1', 'APPLICANT', 'OPEN'),
+      makeEnrollment('2', 'APPLICANT_REJECTED', 'ACTIVE'),
+      makeEnrollment('3', 'DROPPED', 'ACTIVE'),
+      makeEnrollment('4', 'STUDENT', 'ARCHIVED'),
+      makeEnrollment('5', 'INDUCTED', 'COMPLETED'),
+    ];
+
+    expect(filterActiveStudentEnrollments(onlyInactive)).toEqual([]);
+  });
+
+  it('filters Guest catalogue to only OPEN bootcamps', () => {
+    const catalogue: Bootcamp[] = [
+      { id: 'b-draft', divisionId: 'd-1', title: 'Draft', status: 'DRAFT', attendanceWeight: 25, individualTaskWeight: 25, groupMilestoneWeight: 25, peerReviewWeight: 25 },
+      { id: 'b-open', divisionId: 'd-1', title: 'Open', status: 'OPEN', attendanceWeight: 25, individualTaskWeight: 25, groupMilestoneWeight: 25, peerReviewWeight: 25 },
+      { id: 'b-screen', divisionId: 'd-1', title: 'Screening', status: 'SCREENING', attendanceWeight: 25, individualTaskWeight: 25, groupMilestoneWeight: 25, peerReviewWeight: 25 },
+      { id: 'b-active', divisionId: 'd-1', title: 'Active', status: 'ACTIVE', attendanceWeight: 25, individualTaskWeight: 25, groupMilestoneWeight: 25, peerReviewWeight: 25 },
+      { id: 'b-comp', divisionId: 'd-1', title: 'Completed', status: 'COMPLETED', attendanceWeight: 25, individualTaskWeight: 25, groupMilestoneWeight: 25, peerReviewWeight: 25 },
+      { id: 'b-arch', divisionId: 'd-1', title: 'Archived', status: 'ARCHIVED', attendanceWeight: 25, individualTaskWeight: 25, groupMilestoneWeight: 25, peerReviewWeight: 25 },
+    ];
+
+    expect(filterOpenGuestBootcamps(catalogue).map((b) => b.id)).toEqual(['b-open']);
+  });
+
+  it('normalizes @telegramUsername into safe https://t.me/ URLs', () => {
+    expect(buildTelegramUrl('@alice_dev')).toBe('https://t.me/alice_dev');
+    expect(buildTelegramUrl('bob_sec')).toBe('https://t.me/bob_sec');
+    expect(buildTelegramUrl('  @@charlie  ')).toBe('https://t.me/charlie');
+    expect(buildTelegramUrl('')).toBeNull();
+    expect(buildTelegramUrl(null)).toBeNull();
   });
 });
