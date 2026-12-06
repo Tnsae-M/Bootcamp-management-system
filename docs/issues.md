@@ -14,7 +14,11 @@ notes:
 
 - The sessions of a bootcamp that is not active shouldn't be visible. example:- Fullstack web dev bootcamp 2025 is completed but the sessions can still be visible. fix:- hide an archieved or completed bootcamps sessions.
 - Attendance pins for a sessions that already passes shouldn't be allowed. fix: only sessions that are active(underway) should have the pin generation button access while the other sessions that are already complete or upcoming shouldn't have the button open.
--
+  -Admin roles: induction sends a 200 when accepting or rejecting a student but the student doesn't disappear from the induction list. fix: remove the specific students row from the induction pages list.
+
+### super admin
+
+- Updating the role of a user from guest to division admin returns success but there is no changes in the users dashboard of the role related accesses and also no new role is added in roles of that user from the super admin dashboard.
 
 ### division admin
 

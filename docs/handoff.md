@@ -2,7 +2,7 @@
 
 **Generated:** 2026-12-06  
 **Project Workspace:** `c:/web_dev_files/Bootcamp-management-system`  
-**Current State:** Backend 100% migrated to PostgreSQL & Prisma (`DIVISION_MEMBER` added to `enum Role` via offline migration `20261205172230_add_division_member_role`); **Spec [#1](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1) and all 9 sub-issues ([#2–#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1)), two-axis `/code-review` fixes, division name updates (`7d7f6e9`), and the frontend responsive design audit ([`responsive-design-research.md`](responsive-design-research.md)) are complete on branch `feat/spec-1-stabilization`.** Baseline verification at `3127b74`: backend Vitest (**183/183 across 22 suites**), frontend Vitest (**56/56 across 6 suites**), `tsc --noEmit` (**0 errors**), and `vite build` passing. Working tree currently holds uncommitted backend Prisma/middleware hardening (`prisma.js`, `error.middleware.js`, `validate.middleware.js`, +2 new test files bringing `backend/tests/` to 24 files) and 2 new open issues in [`issues.md`](issues.md). Remaining open items: Apply `npx prisma migrate deploy`, E2E interactive verification, frontend responsive design remediation, open `docs/issues.md` session/PIN fixes, Backend TypeScript migration (ADR-0014), and deployment prep.
+**Current State:** Backend 100% migrated to PostgreSQL & Prisma (`DIVISION_MEMBER` migration `20261205172230_add_division_member_role` applied); **Spec [#1](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1) and all 9 sub-issues ([#2–#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1)), two-axis `/code-review` fixes, division name updates (`7d7f6e9`), backend Prisma/middleware hardening & tests (`655245b`, 24 backend test files), and the frontend responsive design audit ([`responsive-design-research.md`](responsive-design-research.md)) are complete on branch `feat/spec-1-stabilization`.** Baseline verification at `3127b74`: backend Vitest (**183/183 across 22 suites**), frontend Vitest (**56/56 across 6 suites**), `tsc --noEmit` (**0 errors**), and `vite build` passing. Working tree currently holds 4 open issues in [`issues.md`](issues.md). Remaining open items: E2E interactive verification & merge to `main`, frontend responsive design remediation, open `docs/issues.md` fixes, Backend TypeScript migration (ADR-0014), and deployment prep.
 
 ---
 
@@ -52,7 +52,7 @@ Consult the ratified ADR documents:
 - `src/modules/auth/`: Hybrid auth implementation returning sanitized user with `roles` array and tokens.
 - `src/modules/`: 100% PostgreSQL via Prisma ORM. Mongoose completely purged (`mongoose` removed from `package.json`, 16 legacy `*.model.js` files deleted).
 - `prisma/schema.prisma`: Comprehensive schema definitions for PostgreSQL (`csec_bms_db`).
-- `tests/`: 24 Vitest test files (`183/183` across 22 suites verified at `3127b74`, plus `prisma.config.test.js` & `validate.middleware.test.js` in current working tree).
+- `tests/`: 24 Vitest test files (`183/183` across 22 suites verified at `3127b74`, plus `prisma.config.test.js` & `validate.middleware.test.js` committed in `655245b`).
 
 ### Frontend (`/frontend`)
 
@@ -242,10 +242,9 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
 
 ## 7. What the Next Session Can Focus On
 
-1. **Apply DB Migration, Finalize In-Flight Backend Hardening & E2E Interactive Verification (Priority #1):**
-   - Review, run tests for, and commit current working-tree backend hardening (`backend/src/config/prisma.js`, `error.middleware.js`, `validate.middleware.js`, `.env.example`, `error.middleware.test.js`, `prisma.config.test.js`, `validate.middleware.test.js`).
-   - Apply the offline `DIVISION_MEMBER` migration (`npx prisma migrate deploy` inside `backend/`) against live PostgreSQL and optionally re-run `npm run seed --prefix backend`.
-   - Verify flows live across roles on `feat/spec-1-stabilization` (Guest apply $\rightarrow$ Admin one-click Admit $\rightarrow$ Student Bootcamp detail & PIN attendance $\rightarrow$ Instructor Session/PIN/Resource/Milestone $\rightarrow$ Division Admin Session approval & Induction override) and merge `feat/spec-1-stabilization` into `main` when ready.
+1. **E2E Interactive Verification & Branch Merge (Priority #1 — Remaining):**
+   - *Completed:* Backend hardening & tests committed (`655245b`), and offline `DIVISION_MEMBER` migration (`npx prisma migrate deploy`) applied.
+   - *Remaining:* Verify flows live across roles on `feat/spec-1-stabilization` (Guest apply $\rightarrow$ Admin one-click Admit $\rightarrow$ Student Bootcamp detail & PIN attendance $\rightarrow$ Instructor Session/PIN/Resource/Milestone $\rightarrow$ Division Admin Session approval & Induction override) and merge `feat/spec-1-stabilization` into `main` when ready.
 2. **Frontend Responsive Design Remediation ([`responsive-design-research.md`](responsive-design-research.md)) — Focus on Laptop & Mobile, plus Tablet:**
    - **P0 — Critical Breakages (Mobile, Tablet & `1024px` Laptop):**
      - Replace `overflow-hidden` with `overflow-x-auto` (or migrate to `DataTable`) on the 4 clipped tables (`AdminUsers.tsx#L293`, `AdminAuditLog.tsx#L85`, `InstructorAttendance.tsx#L208`, `AdminSessionList.tsx#L378`), and add `<640px` stacked card fallbacks for `AdminUsers`, `InstructorAttendance`, and `AdminInductionPanel`.
@@ -258,9 +257,11 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
      - Upgrade mobile/tablet touch targets (`min-h-[44px] sm:min-h-0` on action buttons/navbar triggers) and prevent iOS Safari focus zoom (`text-base sm:text-sm` on `Input`/`Textarea`/`select`).
    - **P2 — Tablet & Mobile Progressive Polish:**
      - Evaluate `md:` (`768px–1023px`) `60px` icon-rail sidebar (`Sidebar.tsx#L138`), fix `StudentGroups.tsx#L233` (`sm:grid-cols-2 lg:grid-cols-3`), cap mobile drawer at `max-w-[85vw]` with Escape/focus trap, migrate `min-h-screen` to `min-h-dvh`, and tune mobile `Toaster` placement (`main.tsx#L17`).
-3. **Open [`issues.md`](issues.md) Session & Attendance PIN Fixes:**
+3. **Open [`issues.md`](issues.md) Functional Fixes:**
    - Hide sessions belonging to `COMPLETED` or `ARCHIVED` bootcamps (`docs/issues.md#L15`).
    - Restrict Attendance PIN generation button access exclusively to active/underway sessions (`docs/issues.md#L16`).
+   - Remove the student's row from the induction list after accept/reject returns `200` (`docs/issues.md#L17`).
+   - Allow Division Admins to create sessions (as a backup when instructors are unavailable) in addition to approving them (`docs/issues.md#L21`).
 4. **Backend TypeScript Migration (ADR-0014):**
    - Migrate backend `src/**/*.js` → `.ts` and `tests/**/*.js` → `.ts`.
 5. **Deployment Preparation:**
