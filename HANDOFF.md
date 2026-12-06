@@ -2,7 +2,7 @@
 
 **Generated:** 2026-12-06  
 **Project Workspace:** `c:/web_dev_files/Bootcamp-management-system`  
-**Current State:** Backend 100% migrated to PostgreSQL & Prisma (`DIVISION_MEMBER` migration `20261205172230_add_division_member_role` applied); **Spec [#1](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1) and all 9 sub-issues ([#2–#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1)), two-axis `/code-review` fixes, division name updates (`7d7f6e9`), backend Prisma/middleware hardening & tests (`655245b`, 24 backend test files), and the frontend responsive design audit ([`docs/responsive-design-research.md`](docs/responsive-design-research.md)) are complete on branch `feat/spec-1-stabilization`.** Baseline verification at `3127b74`: backend Vitest (**183/183 across 22 suites**), frontend Vitest (**56/56 across 6 suites**), `tsc --noEmit` (**0 errors**), and `vite build` passing. Working tree currently holds 4 open issues in [`docs/issues.md`](docs/issues.md). Remaining open items: E2E interactive verification & merge to `main`, frontend responsive design remediation, open `docs/issues.md` fixes, Backend TypeScript migration (ADR-0014), and deployment prep.
+**Current State:** Backend 100% migrated to PostgreSQL & Prisma (`DIVISION_MEMBER` migration `20261205172230_add_division_member_role` applied); **Spec [#1](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1) and all 9 sub-issues ([#2–#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1)), two-axis `/code-review` fixes, division name updates (`7d7f6e9`), backend Prisma/middleware hardening & tests (`655245b`, 24 backend test files), the frontend responsive design audit ([`docs/responsive-design-research.md`](docs/responsive-design-research.md)), and the Super Admin scoped role assignment + `GUEST` `activeRole` promotion fix (`881f854`) are complete on branch `feat/spec-1-stabilization`.** Verification: backend Vitest (**183/183 across 22 suites** at `3127b74`), frontend Vitest (**58/58 across 6 suites** at `881f854`), `tsc --noEmit` (**0 errors** at `881f854`), and `vite build` (passing at `3127b74`). Clean unseeded E2E DB `csec_bms_clean` is migrated with `SUPER_ADMIN` seeded, and [`docs/issues.md`](docs/issues.md) tracks 5 open issues. Remaining open items: E2E interactive verification & merge to `main`, frontend responsive design remediation, open `docs/issues.md` fixes, Backend TypeScript migration (ADR-0014), and deployment prep.
 
 ---
 
@@ -69,7 +69,7 @@ Consult the ratified ADR documents:
   - Student (`/dashboard/student/*`): `StudentDashboard`, `StudentBootcamps`, `StudentBootcampDetail`, `StudentSessions`, `StudentTasks`, `StudentProgress`, `StudentGroups`, `StudentResources`, `StudentNotifications`.
   - Instructor (`/dashboard/instructor/*`): `InstructorDashboard`, `InstructorSessions`, `InstructorTasks`, `InstructorSubmissions`, `InstructorAttendance`, `InstructorGroups`, `InstructorResources`, `InstructorNotifications`.
   - Admin (`/dashboard/admin/*`): `AdminDashboard`, `AdminDivisions`, `AdminBootcamps`, `AdminBootcampDetail`, `AdminSessions`, `AdminUsers`, `AdminEnrollments`, `AdminInduction`, `AdminReports`, `AdminAuditLog`, `AdminNotifications`.
-- `src/tests/`: 6 Vitest frontend test suites (`authSlice.test.ts`, `induction.test.tsx`, `navigation.test.ts`, `scope.test.ts`, `uiShell.test.tsx`, `utils.test.ts`; 56 tests passing).
+- `src/tests/`: 6 Vitest frontend test suites (`authSlice.test.ts`, `induction.test.tsx`, `navigation.test.ts`, `scope.test.ts`, `uiShell.test.tsx`, `utils.test.ts`; 58 tests passing).
 
 ---
 
@@ -84,7 +84,7 @@ Set-Location c:/web_dev_files/Bootcamp-management-system/backend
 npx vitest run
 ```
 
-#### Frontend Test Suite (56 tests across 6 suites)
+#### Frontend Test Suite (58 tests across 6 suites)
 
 ```powershell
 Set-Location c:/web_dev_files/Bootcamp-management-system/frontend
@@ -237,6 +237,11 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
     - Aligned `README.md` with Spec #1, ADRs 0004–0018, and `GLOSSARY.md` (`4e2183e`), and removed obsolete backend loop audit docs (`00e750c`).
     - Updated division naming across `seed.js`, `LandingPage.tsx`, `AdminDivisions.tsx`, `POSTMAN_TEST_CASES.md`, `demo.credentials.md`, and docs (`Software Engineering` → `Development`, `Applied AI` → `Data Science`, `Cybersecurity & Defense` → `Cybersecurity`; see [`docs/division-names-research.md`](docs/division-names-research.md), `7d7f6e9`).
     - Completed static primary-source responsive design audit of `frontend/` across laptop (`1024px–1440px`), mobile (`<640px`/`<768px`), and tablet (`640px–1023px`) viewports in [`docs/responsive-design-research.md`](docs/responsive-design-research.md).
+18. **Clean E2E DB Setup & Super Admin Scoped Role Assignment Fix (`881f854`, 2026-12-06):**
+    - Applied Prisma migrations without `seed.js` to a clean PostgreSQL database (`csec_bms_clean`) and inserted the `SUPER_ADMIN` user (`tinsae.melkamu.tk@gmail.com`) for unseeded E2E testing.
+    - Fixed `AdminUsers.tsx` & `utils/scope.ts` (`getRequiredScopeType`, `mergePendingRoleAssignment`) so selecting a role/target in the *Assign Scoped Roles* builder and clicking **Save Roles** automatically merges the pending assignment instead of silently submitting unchanged roles, updates `users` state immediately, and refreshes `fetchCurrentUser()` on self-edits.
+    - Updated `authSlice.ts` (`resolveActiveRole`) so a stored `GUEST` `activeRole` auto-promotes to `DIVISION_ADMIN`, `INSTRUCTOR`, `SUPER_ADMIN`, or `STUDENT` on login or session refresh.
+    - Added unit tests in `scope.test.ts` and `authSlice.test.ts` (`vitest run`: 58/58 passing; `tsc --noEmit`: 0 errors).
 
 ---
 
@@ -261,7 +266,8 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
    - Hide sessions belonging to `COMPLETED` or `ARCHIVED` bootcamps (`docs/issues.md#L15`).
    - Restrict Attendance PIN generation button access exclusively to active/underway sessions (`docs/issues.md#L16`).
    - Remove the student's row from the induction list after accept/reject returns `200` (`docs/issues.md#L17`).
-   - Allow Division Admins to create sessions (as a backup when instructors are unavailable) in addition to approving them (`docs/issues.md#L21`).
+   - Fix empty page after user registration — refresh/render dashboard cleanly post-register (`docs/issues.md#L18`).
+   - Allow Division Admins to create sessions (as a backup when instructors are unavailable) in addition to approving them (`docs/issues.md#L24`).
 4. **Backend TypeScript Migration (ADR-0014):**
    - Migrate backend `src/**/*.js` → `.ts` and `tests/**/*.js` → `.ts`.
 5. **Deployment Preparation:**
