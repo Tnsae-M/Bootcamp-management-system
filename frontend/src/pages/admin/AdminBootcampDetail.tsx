@@ -7,11 +7,7 @@ import {
   CalendarDays,
   CheckSquare,
   ClipboardList,
-  ExternalLink,
   Layers,
-  Loader2,
-  UserCheck,
-  UserX,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { bootcampsService } from '@/services/bootcamps.service';
@@ -24,6 +20,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { AdminSessionList } from '@/components/admin/AdminSessionList';
 import { AdminInductionPanel } from '@/components/admin/AdminInductionPanel';
+import { EnrollmentScreeningList } from '@/components/admin/EnrollmentScreeningList';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -41,7 +38,6 @@ export default function AdminBootcampDetail() {
   const [activeTab, setActiveTab] = useState<DetailTab>('sessions');
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
-  const [processingEnrollmentId, setProcessingEnrollmentId] = useState<string | null>(null);
 
   const loadBootcampDetail = async (id: string) => {
     setLoading(true);
@@ -72,25 +68,13 @@ export default function AdminBootcampDetail() {
     }
   }, [bootcampId]);
 
-  const handleScreenApplicant = async (enr: Enrollment, decision: 'ACCEPT' | 'REJECT') => {
-    if (!bootcampId || processingEnrollmentId) return;
-    setProcessingEnrollmentId(enr.id);
+  const refreshEnrollments = async () => {
+    if (!bootcampId) return;
     try {
-      await enrollmentsService.screenApplicant(bootcampId, {
-        enrollmentId: enr.id,
-        decision,
-      });
-      toast.success(
-        decision === 'ACCEPT'
-          ? `${enr.user?.fullName || 'Applicant'} admitted as Student`
-          : `${enr.user?.fullName || 'Applicant'} rejected`
-      );
       const updated = await enrollmentsService.getBootcampEnrollments(bootcampId);
       setEnrollments(updated);
     } catch (err) {
-      toast.error(sanitizeApiErrorMessage(err, 'Failed to screen applicant'));
-    } finally {
-      setProcessingEnrollmentId(null);
+      toast.error(sanitizeApiErrorMessage(err, 'Failed to refresh enrollments'));
     }
   };
 
@@ -244,95 +228,11 @@ export default function AdminBootcampDetail() {
                 description="Applications and enrolled students for this Bootcamp will appear here."
               />
             ) : (
-              <div className="rounded-lg border border-[var(--border)] overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead className="bg-[var(--muted)] border-b border-[var(--border)] text-[var(--muted-foreground)]">
-                    <tr>
-                      <th className="px-4 py-3 text-left font-semibold">Candidate</th>
-                      <th className="px-4 py-3 text-left font-semibold">University ID</th>
-                      <th className="px-4 py-3 text-left font-semibold">Status</th>
-                      <th className="px-4 py-3 text-left font-semibold">Motivation</th>
-                      <th className="px-4 py-3 text-left font-semibold">Portfolio</th>
-                      <th className="px-4 py-3 text-right font-semibold">Screening</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border)] bg-[var(--card)]">
-                    {enrollments.map((enr) => (
-                      <tr key={enr.id} className="hover:bg-[var(--accent)]/50 transition-colors">
-                        <td className="px-4 py-3">
-                          <p className="font-semibold text-[var(--foreground)]">
-                            {enr.user?.fullName || 'Applicant'}
-                          </p>
-                          <p className="text-[11px] text-[var(--muted-foreground)]">
-                            {enr.user?.email}
-                          </p>
-                        </td>
-                        <td className="px-4 py-3 text-[var(--muted-foreground)] font-mono">
-                          {enr.user?.universityId || '—'}
-                        </td>
-                        <td className="px-4 py-3">
-                          <StatusBadge status={enr.status} />
-                        </td>
-                        <td className="px-4 py-3 text-[var(--muted-foreground)] italic max-w-xs truncate">
-                          {enr.motivation || '—'}
-                        </td>
-                        <td className="px-4 py-3">
-                          {enr.portfolioUrl ? (
-                            <a
-                              href={enr.portfolioUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[var(--primary)] hover:underline"
-                            >
-                              <ExternalLink className="h-3 w-3" />
-                              Link
-                            </a>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-right space-x-1.5">
-                          {enr.status?.toUpperCase() === 'APPLICANT' ? (
-                            <>
-                              <Button
-                                size="sm"
-                                disabled={processingEnrollmentId !== null}
-                                className="h-7 text-xs px-2.5 bg-green-600 hover:bg-green-700 text-white"
-                                onClick={() => handleScreenApplicant(enr, 'ACCEPT')}
-                              >
-                                {processingEnrollmentId === enr.id ? (
-                                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                                ) : (
-                                  <UserCheck className="mr-1 h-3 w-3" />
-                                )}
-                                Admit
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={processingEnrollmentId !== null}
-                                className="h-7 text-xs px-2.5 text-red-600 hover:text-red-700 hover:bg-red-500/10"
-                                onClick={() => handleScreenApplicant(enr, 'REJECT')}
-                              >
-                                {processingEnrollmentId === enr.id ? (
-                                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                                ) : (
-                                  <UserX className="mr-1 h-3 w-3" />
-                                )}
-                                Reject
-                              </Button>
-                            </>
-                          ) : (
-                            <span className="text-[11px] font-medium text-[var(--muted-foreground)]">
-                              Screened
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <EnrollmentScreeningList
+                bootcampId={bootcamp.id}
+                enrollments={enrollments}
+                onScreened={refreshEnrollments}
+              />
             )
           )}
 

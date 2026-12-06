@@ -239,6 +239,97 @@ describe("resource.controller - uploadResource", () => {
     );
     expect(res.status).toHaveBeenCalledWith(201);
   });
+
+  test("allows SUPER_ADMIN to upload a resource to any bootcamp", async () => {
+    prisma.resource.create.mockImplementation(async ({ data }) => ({
+      id: "res-super-1",
+      ...data,
+    }));
+
+    const req = {
+      user: {
+        id: "u-super-1",
+        roles: ["SUPER_ADMIN"],
+        roleAssignments: [{ role: "SUPER_ADMIN", scopeType: "GLOBAL", scopeId: null }],
+      },
+      headers: { "x-active-role": "SUPER_ADMIN" },
+      params: {},
+      body: {
+        title: "Platform Architecture Guide",
+        bootcampId: "bc-any",
+        externalUrl: "https://example.com/arch",
+      },
+    };
+    const res = createMockRes();
+    const next = vi.fn();
+
+    await uploadResource(req, res, next);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(prisma.resource.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          bootcampId: "bc-any",
+          uploadedById: "u-super-1",
+        }),
+      })
+    );
+  });
+
+  test("allows DIVISION_ADMIN to upload a resource to a bootcamp in their managed division", async () => {
+    prisma.bootcamp.findMany.mockResolvedValue([{ id: "bc-div-1" }]);
+    prisma.resource.create.mockImplementation(async ({ data }) => ({
+      id: "res-div-1",
+      ...data,
+    }));
+
+    const req = {
+      user: {
+        id: "u-div-1",
+        roles: ["DIVISION_ADMIN"],
+        roleAssignments: [{ role: "DIVISION_ADMIN", scopeType: "DIVISION", scopeId: "div-1" }],
+      },
+      headers: { "x-active-role": "DIVISION_ADMIN" },
+      params: {},
+      body: {
+        title: "Division Syllabus",
+        bootcampId: "bc-div-1",
+        externalUrl: "https://example.com/syllabus",
+      },
+    };
+    const res = createMockRes();
+    const next = vi.fn();
+
+    await uploadResource(req, res, next);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(201);
+  });
+
+  test("delegates unexpected database errors to next(error) without sending raw 500 JSON", async () => {
+    const dbError = new Error("Invalid `prisma.resource.create()` invocation");
+    prisma.resource.create.mockRejectedValue(dbError);
+
+    const req = {
+      user: instructorUser,
+      headers: {},
+      params: {},
+      body: {
+        title: "Broken Resource",
+        bootcampId: "bc-1",
+        externalUrl: "https://example.com/broken",
+      },
+    };
+    const res = createMockRes();
+    const next = vi.fn();
+
+    await uploadResource(req, res, next);
+
+    expect(next).toHaveBeenCalledWith(dbError);
+    expect(res.status).not.toHaveBeenCalledWith(500);
+    expect(res.json).not.toHaveBeenCalled();
+  });
 });
 
 describe("resource.controller - downloadResource", () => {
@@ -410,5 +501,77 @@ describe("resource.controller - scoped listing", () => {
 
     expect(res.status).toHaveBeenCalledWith(403);
     expect(prisma.resource.findMany).not.toHaveBeenCalled();
+  });
+
+  test("getResources delegates unexpected errors to next(error)", async () => {
+    const dbError = new Error("Prisma failure");
+    prisma.resource.findMany.mockRejectedValue(dbError);
+
+    const req = {
+      user: instructorUser,
+      query: {},
+      headers: {},
+    };
+    const res = createMockRes();
+    const next = vi.fn();
+
+    await getResources(req, res, next);
+
+    expect(next).toHaveBeenCalledWith(dbError);
+    expect(res.status).not.toHaveBeenCalledWith(500);
+  });
+
+  test("getResourcesByBootcamp delegates unexpected errors to next(error)", async () => {
+    const dbError = new Error("Prisma failure");
+    prisma.resource.findMany.mockRejectedValue(dbError);
+
+    const req = {
+      user: instructorUser,
+      params: { bootcampId: "bc-1" },
+      headers: {},
+    };
+    const res = createMockRes();
+    const next = vi.fn();
+
+    await getResourcesByBootcamp(req, res, next);
+
+    expect(next).toHaveBeenCalledWith(dbError);
+    expect(res.status).not.toHaveBeenCalledWith(500);
+  });
+
+  test("getResourcesBySession delegates unexpected errors to next(error)", async () => {
+    const dbError = new Error("Prisma failure");
+    prisma.session.findUnique.mockRejectedValue(dbError);
+
+    const req = {
+      user: instructorUser,
+      params: { sessionId: "sess-1" },
+      headers: {},
+    };
+    const res = createMockRes();
+    const next = vi.fn();
+
+    await getResourcesBySession(req, res, next);
+
+    expect(next).toHaveBeenCalledWith(dbError);
+    expect(res.status).not.toHaveBeenCalledWith(500);
+  });
+
+  test("downloadResource delegates unexpected errors to next(error)", async () => {
+    const dbError = new Error("Prisma failure");
+    prisma.resource.findUnique.mockRejectedValue(dbError);
+
+    const req = {
+      user: instructorUser,
+      params: { id: "res-1" },
+      headers: {},
+    };
+    const res = createMockRes();
+    const next = vi.fn();
+
+    await downloadResource(req, res, next);
+
+    expect(next).toHaveBeenCalledWith(dbError);
+    expect(res.status).not.toHaveBeenCalledWith(500);
   });
 });

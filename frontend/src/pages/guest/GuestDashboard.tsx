@@ -7,7 +7,6 @@ import {
   Send,
   Loader2,
   BookOpen,
-  Award,
   Link as LinkIcon,
   CheckCircle2,
 } from 'lucide-react';
@@ -105,7 +104,7 @@ export default function GuestDashboard() {
         portfolioUrl: portfolioUrl.trim() || undefined,
       });
 
-      toast.success(`Application submitted for ${selectedBootcamp.title || selectedBootcamp.name}!`);
+      toast.success(`Application submitted for ${selectedBootcamp.title || selectedBootcamp.name}`);
       setApplyModalOpen(false);
       // Reload user enrollments
       const updated = await enrollmentsService.getMyEnrollments();
@@ -202,7 +201,7 @@ export default function GuestDashboard() {
                   </CardDescription>
                 </CardHeader>
 
-                <CardContent className="space-y-3 py-2 text-xs">
+                <CardContent className="py-2 text-xs">
                   {/* Timeline */}
                   {(bc.startDate || bc.endDate) && (
                     <div className="flex items-center gap-2 text-[var(--muted-foreground)]">
@@ -214,20 +213,6 @@ export default function GuestDashboard() {
                       </span>
                     </div>
                   )}
-
-                  {/* Weights info */}
-                  <div className="rounded-lg bg-[var(--muted)]/50 p-2.5 border border-[var(--border)]">
-                    <div className="flex items-center gap-1 text-[var(--muted-foreground)] font-semibold mb-1.5 text-[11px]">
-                      <Award className="h-3 w-3 text-amber-500" />
-                      Induction Evaluation Criteria
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] text-[var(--muted-foreground)]">
-                      <div>Attendance: <span className="font-semibold text-[var(--foreground)]">{bc.attendanceWeight}%</span></div>
-                      <div>Tasks: <span className="font-semibold text-[var(--foreground)]">{bc.individualTaskWeight}%</span></div>
-                      <div>Milestones: <span className="font-semibold text-[var(--foreground)]">{bc.groupMilestoneWeight}%</span></div>
-                      <div>Peer Review: <span className="font-semibold text-[var(--foreground)]">{bc.peerReviewWeight}%</span></div>
-                    </div>
-                  </div>
                 </CardContent>
 
                 <CardFooter className="pt-3 border-t border-[var(--border)]">
@@ -252,7 +237,7 @@ export default function GuestDashboard() {
                       onClick={() => handleOpenApply(bc)}
                     >
                       <Send className="mr-1.5 h-3.5 w-3.5" />
-                      Apply for Cohort
+                      Apply for Bootcamp
                     </Button>
                   ) : (
                     <Button variant="secondary" className="w-full" size="sm" disabled>

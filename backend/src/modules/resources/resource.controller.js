@@ -38,7 +38,7 @@ const queryScopedResources = async (filters, req) => {
   return resources.map(formatResource);
 };
 
-export const getResources = async (req, res) => {
+export const getResources = async (req, res, next) => {
   try {
     const filters = {};
     if (req.query?.bootcampId) filters.bootcampId = req.query.bootcampId;
@@ -46,21 +46,21 @@ export const getResources = async (req, res) => {
     const data = await queryScopedResources(filters, req);
     return res.status(200).json({ success: true, data });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    return next(error);
   }
 };
 
-export const getResourcesByBootcamp = async (req, res) => {
+export const getResourcesByBootcamp = async (req, res, next) => {
   try {
     const { bootcampId } = req.params;
     const data = await queryScopedResources({ bootcampId }, req);
     return res.status(200).json({ success: true, data });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    return next(error);
   }
 };
 
-export const getResourcesBySession = async (req, res) => {
+export const getResourcesBySession = async (req, res, next) => {
   try {
     const { sessionId } = req.params;
     const session = await prisma.session.findUnique({
@@ -94,11 +94,11 @@ export const getResourcesBySession = async (req, res) => {
 
     return res.status(200).json({ success: true, data: resources.map(formatResource) });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    return next(error);
   }
 };
 
-export const uploadResource = async (req, res) => {
+export const uploadResource = async (req, res, next) => {
   try {
     const sessionId = req.params?.sessionId || req.body?.sessionId || null;
     const { title, description, bootcampId } = req.body || {};
@@ -130,7 +130,11 @@ export const uploadResource = async (req, res) => {
       });
     }
 
-    const canUpload = await hasBootcampAccess(req.user, resolvedBootcampId, "INSTRUCTOR");
+    const canUpload = await hasBootcampAccess(
+      req.user,
+      resolvedBootcampId,
+      req.headers?.["x-active-role"] || null
+    );
     if (!canUpload) {
       return res.status(403).json({
         success: false,
@@ -173,11 +177,11 @@ export const uploadResource = async (req, res) => {
 
     res.status(201).json({ success: true, data: formatResource(resource) });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return next(error);
   }
 };
 
-export const downloadResource = async (req, res) => {
+export const downloadResource = async (req, res, next) => {
   try {
     const { id } = req.params;
     const resource = await prisma.resource.findUnique({
@@ -217,6 +221,6 @@ export const downloadResource = async (req, res) => {
 
     res.status(200).json({ success: true, data: formatResource(resource) });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return next(error);
   }
 };

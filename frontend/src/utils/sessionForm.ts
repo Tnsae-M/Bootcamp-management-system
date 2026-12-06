@@ -1,4 +1,4 @@
-import type { AttendanceCode } from '@/types/session';
+import type { AttendanceCode, Session } from '@/types/session';
 
 export interface SessionProposalFormInput {
   bootcampId: string;
@@ -159,4 +159,42 @@ export function getSessionPinState(
     code: attendanceCode.code,
     expiresAt: attendanceCode.expiresAt,
   };
+}
+
+const OVERLAP_ELIGIBLE_STATUSES = new Set(['APPROVED', 'PENDING']);
+
+/**
+ * Finds APPROVED or PENDING sessions whose [startTime, endTime] window overlaps
+ * the target session (strictly open interval: startA < endB && endA > startB).
+ * Returns APPROVED conflicts before PENDING conflicts.
+ */
+export function findOverlappingSessions(
+  target: Session,
+  candidates: Session[]
+): Session[] {
+  if (!target.startTime || !target.endTime) return [];
+  const targetStart = new Date(target.startTime).getTime();
+  const targetEnd = new Date(target.endTime).getTime();
+  if (Number.isNaN(targetStart) || Number.isNaN(targetEnd) || targetEnd <= targetStart) {
+    return [];
+  }
+
+  const conflicts = candidates.filter((candidate) => {
+    if (candidate.id === target.id) return false;
+    const status = String(candidate.status || '').toUpperCase();
+    if (!OVERLAP_ELIGIBLE_STATUSES.has(status)) return false;
+    if (!candidate.startTime || !candidate.endTime) return false;
+
+    const cStart = new Date(candidate.startTime).getTime();
+    const cEnd = new Date(candidate.endTime).getTime();
+    if (Number.isNaN(cStart) || Number.isNaN(cEnd) || cEnd <= cStart) return false;
+
+    return cStart < targetEnd && cEnd > targetStart;
+  });
+
+  return conflicts.sort((a, b) => {
+    const aApproved = String(a.status || '').toUpperCase() === 'APPROVED' ? 0 : 1;
+    const bApproved = String(b.status || '').toUpperCase() === 'APPROVED' ? 0 : 1;
+    return aApproved - bApproved;
+  });
 }

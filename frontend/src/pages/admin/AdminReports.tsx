@@ -67,7 +67,7 @@ export default function AdminReports() {
         title: title.trim(),
         content: content.trim(),
       });
-      toast.success('Report archived successfully!');
+      toast.success('Report archived successfully');
       setCreateModalOpen(false);
       setTitle('');
       setContent('');
@@ -92,7 +92,7 @@ export default function AdminReports() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Cohort Analytics & Reports"
+        title="Bootcamp analytics & reports"
         action={
           <Button size="sm" onClick={() => setCreateModalOpen(true)}>
             <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -168,7 +168,7 @@ export default function AdminReports() {
 
       {/* Reports List */}
       <div>
-        <h3 className="text-base font-bold mb-3 text-[var(--foreground)]">Published Cohort Reports</h3>
+        <h3 className="text-base font-bold mb-3 text-[var(--foreground)]">Published bootcamp reports</h3>
 
         {loading ? (
           <div className="space-y-3">
@@ -183,7 +183,7 @@ export default function AdminReports() {
           <EmptyState
             icon={<BarChart3 className="h-10 w-10" />}
             title="No Reports Generated"
-            description="Archive your first division graduation report or audit summary."
+            description="Archive your first division induction report or audit summary."
             action={{
               label: 'Archive Report',
               onClick: () => setCreateModalOpen(true),
@@ -231,8 +231,8 @@ export default function AdminReports() {
       <Modal
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
-        title="Archive Cohort Audit Report"
-        subtitle="Save periodic division evaluations or final graduation audit records"
+        title="Archive bootcamp audit report"
+        subtitle="Save periodic division evaluations or final induction audit records"
         size="md"
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4">

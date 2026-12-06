@@ -221,5 +221,30 @@ describe('ProtectedRoute Seam - Role Partitioning', () => {
     const studentHtml = renderRouteForRole('STUDENT', ['SUPER_ADMIN', 'DIVISION_ADMIN']);
     expect(studentHtml).not.toContain('Allowed Content');
   });
+
+  it('partitions INSTRUCTOR, STUDENT, and GUEST portals while allowing SUPER_ADMIN and shared profile', () => {
+    expect(hasRequiredRole('INSTRUCTOR', 'INSTRUCTOR')).toBe(true);
+    expect(hasRequiredRole('STUDENT', 'INSTRUCTOR')).toBe(false);
+    expect(hasRequiredRole('GUEST', 'INSTRUCTOR')).toBe(false);
+
+    expect(hasRequiredRole('STUDENT', 'STUDENT')).toBe(true);
+    expect(hasRequiredRole('INSTRUCTOR', 'STUDENT')).toBe(false);
+    expect(hasRequiredRole('GUEST', 'STUDENT')).toBe(false);
+
+    expect(hasRequiredRole('GUEST', 'GUEST')).toBe(true);
+    expect(hasRequiredRole('STUDENT', 'GUEST')).toBe(false);
+    expect(hasRequiredRole('DIVISION_ADMIN', 'GUEST')).toBe(false);
+
+    // SUPER_ADMIN passes every portal guard per ProtectedRoute
+    expect(hasRequiredRole('SUPER_ADMIN', 'INSTRUCTOR')).toBe(true);
+    expect(hasRequiredRole('SUPER_ADMIN', 'STUDENT')).toBe(true);
+    expect(hasRequiredRole('SUPER_ADMIN', 'GUEST')).toBe(true);
+
+    // Unscoped routes (e.g. /dashboard/profile) allow any authenticated role
+    expect(hasRequiredRole('GUEST', undefined)).toBe(true);
+    expect(hasRequiredRole('STUDENT', undefined)).toBe(true);
+    expect(hasRequiredRole('INSTRUCTOR', undefined)).toBe(true);
+    expect(hasRequiredRole('DIVISION_ADMIN', undefined)).toBe(true);
+  });
 });
 

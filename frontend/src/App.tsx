@@ -156,7 +156,7 @@ export default function App() {
         <Route
           path="/dashboard/instructor"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute requiredRole="INSTRUCTOR">
               <DashboardLayout />
             </ProtectedRoute>
           }
@@ -175,7 +175,7 @@ export default function App() {
         <Route
           path="/dashboard/student"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute requiredRole="STUDENT">
               <DashboardLayout />
             </ProtectedRoute>
           }
@@ -195,7 +195,7 @@ export default function App() {
         <Route
           path="/dashboard/guest"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute requiredRole="GUEST">
               <DashboardLayout />
             </ProtectedRoute>
           }

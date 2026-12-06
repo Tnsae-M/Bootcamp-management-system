@@ -54,7 +54,7 @@ export default function StudentBootcampDetail() {
       if (
         bcStatus === 'COMPLETED' ||
         bcStatus === 'ARCHIVED' ||
-        (enrList.length > 0 && !matchedEnrollment)
+        !matchedEnrollment
       ) {
         setBootcamp(null);
         setEnrollment(null);
@@ -136,31 +136,31 @@ export default function StudentBootcampDetail() {
             </CardHeader>
 
             <CardContent className="pt-0">
-              <div className="rounded-xl bg-[var(--muted)]/50 p-4 border border-[var(--border)] space-y-3">
+              <div className="space-y-3 pt-1">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--foreground)]">
                   <Award className="h-4 w-4 text-amber-500" />
                   Induction Signal Allocation
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                  <div className="rounded-lg bg-[var(--card)] border border-[var(--border)] px-3 py-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                  <div className="rounded-lg bg-[var(--surface-alt)] px-3 py-2">
                     <div className="text-[11px] text-[var(--muted-foreground)]">Attendance</div>
                     <div className="text-sm font-bold text-[var(--foreground)]">
                       {bootcamp.attendanceWeight}%
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[var(--card)] border border-[var(--border)] px-3 py-2">
+                  <div className="rounded-lg bg-[var(--surface-alt)] px-3 py-2">
                     <div className="text-[11px] text-[var(--muted-foreground)]">Individual Tasks</div>
                     <div className="text-sm font-bold text-[var(--foreground)]">
                       {bootcamp.individualTaskWeight}%
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[var(--card)] border border-[var(--border)] px-3 py-2">
+                  <div className="rounded-lg bg-[var(--surface-alt)] px-3 py-2">
                     <div className="text-[11px] text-[var(--muted-foreground)]">Group Milestones</div>
                     <div className="text-sm font-bold text-[var(--foreground)]">
                       {bootcamp.groupMilestoneWeight}%
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[var(--card)] border border-[var(--border)] px-3 py-2">
+                  <div className="rounded-lg bg-[var(--surface-alt)] px-3 py-2">
                     <div className="text-[11px] text-[var(--muted-foreground)]">Peer Review</div>
                     <div className="text-sm font-bold text-[var(--foreground)]">
                       {bootcamp.peerReviewWeight}%

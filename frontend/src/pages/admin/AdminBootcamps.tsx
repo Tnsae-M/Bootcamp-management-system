@@ -150,7 +150,7 @@ export default function AdminBootcamps() {
         peerReviewWeight: Number(bootcampForm.peerReviewWeight),
       });
 
-      toast.success('Bootcamp created successfully!');
+      toast.success('Bootcamp created successfully');
       setCreateModalOpen(false);
       setBootcampForm({
         title: '',
@@ -286,7 +286,7 @@ export default function AdminBootcamps() {
 
   const handleDeleteBootcamp = async (bc: Bootcamp) => {
     const label = bc.title || bc.name || 'this bootcamp';
-    if (!confirm(`Archive or delete "${label}"? Drafts with no activity will be removed; active cohorts will be archived.`)) {
+    if (!confirm(`Archive or delete "${label}"? Drafts with no activity will be removed; active bootcamps will be archived.`)) {
       return;
     }
     try {
@@ -301,7 +301,7 @@ export default function AdminBootcamps() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Bootcamps & Cohort Lifecycle"
+        title="Bootcamp lifecycle"
         action={
           <Button size="sm" onClick={() => setCreateModalOpen(true)}>
             <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -323,7 +323,7 @@ export default function AdminBootcamps() {
         <EmptyState
           icon={<BookOpen className="h-10 w-10" />}
           title="No Bootcamps Created"
-          description="Create your first cohort program to begin admitting students."
+          description="Create your first bootcamp to begin admitting students."
           action={{
             label: 'Launch First Bootcamp',
             onClick: () => setCreateModalOpen(true),
@@ -382,7 +382,7 @@ export default function AdminBootcamps() {
                     className="h-8 text-xs px-3"
                     onClick={() => navigate(`/dashboard/admin/bootcamps/${bc.id}`)}
                   >
-                    Manage Cohort
+                    Manage Bootcamp
                     <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                   </Button>
                   <Button
@@ -432,7 +432,7 @@ export default function AdminBootcamps() {
       <Modal
         isOpen={createModalOpen}
         onClose={() => !creating && setCreateModalOpen(false)}
-        title="Launch New Bootcamp Cohort"
+        title="Launch new bootcamp"
         subtitle="Configure division pillar, timelines, and induction evaluation weights"
         size="lg"
       >
@@ -570,7 +570,7 @@ export default function AdminBootcamps() {
         isOpen={statusModalOpen}
         onClose={() => setStatusModalOpen(false)}
         title={`Lifecycle Transition: ${targetBootcamp?.title || targetBootcamp?.name}`}
-        subtitle="Advance the cohort phase according to the canonical lifecycle"
+        subtitle="Advance the bootcamp phase according to the canonical lifecycle"
         size="md"
       >
         <form onSubmit={handleStatusSubmit} className="space-y-4">
@@ -610,7 +610,7 @@ export default function AdminBootcamps() {
         isOpen={editModalOpen}
         onClose={() => !savingEdit && setEditModalOpen(false)}
         title={`Edit Bootcamp: ${editingBootcamp?.title || editingBootcamp?.name}`}
-        subtitle="Update cohort details, dates, capacity, and pre-active scoring weights"
+        subtitle="Update bootcamp details, dates, capacity, and pre-active scoring weights"
         size="lg"
       >
         <form onSubmit={handleEditSubmit} className="space-y-4">
@@ -728,7 +728,7 @@ export default function AdminBootcamps() {
         isOpen={detailModalOpen}
         onClose={() => setDetailModalOpen(false)}
         title={detailBootcamp?.title || detailBootcamp?.name || 'Bootcamp Details'}
-        subtitle={detailBootcamp?.division?.name || 'Cohort Overview'}
+        subtitle={detailBootcamp?.division?.name || 'Bootcamp overview'}
         size="md"
       >
         <div className="space-y-4 text-xs">
