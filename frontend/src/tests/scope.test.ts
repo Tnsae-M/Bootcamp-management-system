@@ -27,8 +27,9 @@ import {
   formatSessionTimeRange,
   sanitizeApiErrorMessage,
   getSessionPinState,
+  findOverlappingSessions,
 } from '../utils/sessionForm';
-import type { Bootcamp, Enrollment, User } from '../types';
+import type { Bootcamp, Enrollment, Session, User } from '../types';
 
 const bootcamps: Bootcamp[] = [
   { id: 'bc-cyber', divisionId: 'div-cyber', title: 'Cyber 2026', status: 'ACTIVE', attendanceWeight: 30, individualTaskWeight: 40, groupMilestoneWeight: 20, peerReviewWeight: 10 },
@@ -217,6 +218,65 @@ describe('sessionForm helpers', () => {
       code: 'A7X9Q',
       expiresAt: '2026-12-12T13:55:00.000Z',
     });
+  });
+
+  it('detects overlapping APPROVED and PENDING sessions while ignoring back-to-back or cancelled ones', () => {
+    const targetPending: Session = {
+      id: 's-pending',
+      bootcampId: 'bc-1',
+      title: 'Graphs Workshop',
+      status: 'PENDING',
+      startTime: '2026-12-12T14:00:00.000Z',
+      endTime: '2026-12-12T16:00:00.000Z',
+    };
+
+    const allSessions: Session[] = [
+      targetPending,
+      {
+        id: 's-approved-overlap',
+        bootcampId: 'bc-2',
+        title: 'Web Security Intro',
+        status: 'APPROVED',
+        startTime: '2026-12-12T15:00:00.000Z',
+        endTime: '2026-12-12T17:00:00.000Z',
+      },
+      {
+        id: 's-pending-overlap',
+        bootcampId: 'bc-3',
+        title: 'Docker Basics',
+        status: 'PENDING',
+        startTime: '2026-12-12T13:30:00.000Z',
+        endTime: '2026-12-12T14:30:00.000Z',
+      },
+      {
+        id: 's-adjacent',
+        bootcampId: 'bc-1',
+        title: 'Adjacent Morning Session',
+        status: 'APPROVED',
+        startTime: '2026-12-12T12:00:00.000Z',
+        endTime: '2026-12-12T14:00:00.000Z',
+      },
+      {
+        id: 's-cancelled-overlap',
+        bootcampId: 'bc-1',
+        title: 'Cancelled Overlap',
+        status: 'CANCELLED',
+        startTime: '2026-12-12T14:30:00.000Z',
+        endTime: '2026-12-12T15:30:00.000Z',
+      },
+      {
+        id: 's-rejected-overlap',
+        bootcampId: 'bc-1',
+        title: 'Rejected Overlap',
+        status: 'REJECTED',
+        startTime: '2026-12-12T14:30:00.000Z',
+        endTime: '2026-12-12T15:30:00.000Z',
+      },
+    ];
+
+    const conflicts = findOverlappingSessions(targetPending, allSessions);
+    expect(conflicts.map((c) => c.id)).toEqual(['s-approved-overlap', 's-pending-overlap']);
+    expect(findOverlappingSessions({ ...targetPending, startTime: undefined }, allSessions)).toEqual([]);
   });
 });
 

@@ -155,8 +155,8 @@ function Navbar({ onMenuClick, sidebarCollapsed }: NavbarProps) {
 
             {multiRole && roleMenuOpen && (
               <div className="absolute right-0 top-full mt-1 z-50 w-44 rounded-lg border border-[var(--border)] bg-[var(--popover)] shadow-lg py-1">
-                <p className="px-3 py-1.5 text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">
-                  Switch Role
+                <p className="px-3 py-1.5 text-xs font-semibold text-[var(--muted-foreground)] tracking-wide">
+                  Switch role
                 </p>
                 {userRoles.map((role) => (
                   <button

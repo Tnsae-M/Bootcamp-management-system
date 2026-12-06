@@ -31,13 +31,14 @@ import { Skeleton } from '@/components/ui/skeleton';
 const AVAILABLE_ROLES = [
   'SUPER_ADMIN',
   'DIVISION_ADMIN',
+  'DIVISION_MEMBER',
   'INSTRUCTOR',
   'STUDENT',
   'GUEST',
 ];
 
 const getRequiredScopeType = (role: string): ScopeType => {
-  if (role === 'DIVISION_ADMIN') return 'DIVISION';
+  if (role === 'DIVISION_ADMIN' || role === 'DIVISION_MEMBER') return 'DIVISION';
   if (role === 'INSTRUCTOR' || role === 'STUDENT') return 'BOOTCAMP';
   return 'GLOBAL';
 };
@@ -71,7 +72,7 @@ export default function AdminUsers() {
 
   useEffect(() => {
     loadUsers();
-  }, []);
+  }, [activeRole]);
 
   const loadUsers = async () => {
     setLoading(true);

@@ -10,11 +10,17 @@ import {
   Users,
   Loader2,
   AlertCircle,
+  AlertTriangle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { sessionsService } from '@/services/sessions.service';
 import { attendanceService } from '@/services/attendance.service';
-import { sanitizeApiErrorMessage, formatSessionDate, formatSessionTimeRange } from '@/utils/sessionForm';
+import {
+  sanitizeApiErrorMessage,
+  formatSessionDate,
+  formatSessionTimeRange,
+  findOverlappingSessions,
+} from '@/utils/sessionForm';
 import type { AttendanceRecord, Session } from '@/types';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -25,6 +31,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 interface AdminSessionListProps {
   sessions: Session[];
+  allSessions?: Session[];
   onRefresh: () => Promise<void> | void;
   showBootcamp?: boolean;
   showCancel?: boolean;
@@ -32,10 +39,12 @@ interface AdminSessionListProps {
 
 export function AdminSessionList({
   sessions,
+  allSessions,
   onRefresh,
   showBootcamp = true,
   showCancel = false,
 }: AdminSessionListProps) {
+  const overlapPool = allSessions ?? sessions;
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectionNote, setRejectionNote] = useState('');
@@ -133,6 +142,9 @@ export function AdminSessionList({
           const isRejected = statusUpper === 'REJECTED';
           const isRejectingThis = rejectingId === sess.id;
           const bootcampLabel = sess.bootcamp?.title || sess.bootcamp?.name;
+          const overlappingSessions = isPending
+            ? findOverlappingSessions(sess, overlapPool)
+            : [];
 
           return (
             <Card key={sess.id}>
@@ -144,6 +156,12 @@ export function AdminSessionList({
                         {sess.title}
                       </span>
                       <StatusBadge status={sess.status} />
+                      {overlappingSessions.length > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                          <AlertTriangle className="h-3 w-3 shrink-0" />
+                          Schedule conflict
+                        </span>
+                      )}
                       {showBootcamp && bootcampLabel && (
                         <span className="rounded-md bg-[var(--accent)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-foreground)]">
                           {bootcampLabel}
@@ -177,6 +195,26 @@ export function AdminSessionList({
                         </span>
                       )}
                     </div>
+
+                    {overlappingSessions.length > 0 && (
+                      <div className="mt-2 inline-flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">
+                        <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                        <span>
+                          <strong>Overlaps with:</strong>{' '}
+                          {overlappingSessions
+                            .map((conflict) => {
+                              const timeRange = formatSessionTimeRange(
+                                conflict.startTime,
+                                conflict.endTime
+                              );
+                              return `"${conflict.title}" (${String(conflict.status || '').toUpperCase()}${
+                                timeRange ? `, ${timeRange}` : ''
+                              })`;
+                            })
+                            .join('; ')}
+                        </span>
+                      </div>
+                    )}
 
                     {isRejected && sess.rejectionNote && (
                       <div className="mt-2 inline-flex items-start gap-1.5 rounded-md bg-red-500/10 px-2.5 py-1.5 text-xs text-red-600 dark:text-red-400">

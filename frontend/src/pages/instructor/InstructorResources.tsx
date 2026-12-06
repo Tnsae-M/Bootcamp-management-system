@@ -122,7 +122,7 @@ export default function InstructorResources() {
       }
 
       await resourcesService.uploadResource(formData, selectedSessionId || undefined);
-      toast.success('Resource published to cohort repository!');
+      toast.success('Resource published to bootcamp repository');
       setCreateModalOpen(false);
       resetForm();
       loadInitialData();
@@ -276,7 +276,7 @@ export default function InstructorResources() {
         isOpen={createModalOpen}
         onClose={() => !creating && setCreateModalOpen(false)}
         title="Publish Learning Resource"
-        subtitle="Add materials accessible to enrolled cohort students"
+        subtitle="Add materials accessible to enrolled bootcamp students"
         size="md"
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4">

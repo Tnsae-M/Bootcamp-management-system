@@ -8,9 +8,6 @@ import {
   Plus,
   Activity,
   CalendarClock,
-  UserCheck,
-  UserX,
-  Loader2,
   ArrowRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -27,6 +24,10 @@ import { Division, Bootcamp, User, Enrollment, Session } from '@/types';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatGrid, StatItem } from '@/components/common/StatGrid';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import {
+  ApplicantActionCell,
+  useApplicantScreening,
+} from '@/components/admin/ApplicantActionCell';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -127,7 +128,6 @@ export default function AdminDashboard() {
   const [applicants, setApplicants] = useState<Enrollment[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
-  const [processingId, setProcessingId] = useState<string | null>(null);
 
   const loadAdminMetrics = async () => {
     setLoading(true);
@@ -153,26 +153,7 @@ export default function AdminDashboard() {
     loadAdminMetrics();
   }, [activeRole]);
 
-  const handleScreenApplicant = async (enr: Enrollment, decision: 'ACCEPT' | 'REJECT') => {
-    if (!enr.bootcampId || processingId) return;
-    setProcessingId(enr.id);
-    try {
-      await enrollmentsService.screenApplicant(enr.bootcampId, {
-        enrollmentId: enr.id,
-        decision,
-      });
-      toast.success(
-        decision === 'ACCEPT'
-          ? `${enr.user?.fullName || 'Applicant'} admitted as Student`
-          : `${enr.user?.fullName || 'Applicant'} rejected`
-      );
-      await loadAdminMetrics();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to screen applicant');
-    } finally {
-      setProcessingId(null);
-    }
-  };
+  const { processingId, screenApplicant } = useApplicantScreening(loadAdminMetrics);
 
   const activeBootcamps = bootcamps.filter(
     (b) => b.status?.toUpperCase() === 'ACTIVE' || b.status?.toUpperCase() === 'OPEN'
@@ -214,7 +195,7 @@ export default function AdminDashboard() {
       <div className="space-y-6">
         <PageHeader
           title="Division Control Center"
-          description="Overview of your division cohorts and applicants."
+          description="Overview of your division bootcamps and applicants."
           action={
             <Button size="sm" onClick={() => navigate('/dashboard/admin/bootcamps')}>
               <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -269,37 +250,16 @@ export default function AdminDashboard() {
                             {enr.user?.fullName || 'Applicant'}
                           </p>
                           <p className="text-[11px] text-[var(--muted-foreground)] truncate">
-                            {enr.bootcamp?.title || 'Cohort'} • {enr.user?.email}
+                            {enr.bootcamp?.title || 'Bootcamp'} • {enr.user?.email}
                           </p>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <Button
-                            size="sm"
-                            disabled={processingId !== null}
-                            className="h-7 text-xs px-2.5 bg-green-600 hover:bg-green-700 text-white"
-                            onClick={() => handleScreenApplicant(enr, 'ACCEPT')}
-                          >
-                            {processingId === enr.id ? (
-                              <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                            ) : (
-                              <UserCheck className="mr-1 h-3 w-3" />
-                            )}
-                            Admit
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={processingId !== null}
-                            className="h-7 text-xs px-2.5 text-red-600 hover:text-red-700 hover:bg-red-500/10"
-                            onClick={() => handleScreenApplicant(enr, 'REJECT')}
-                          >
-                            {processingId === enr.id ? (
-                              <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                            ) : (
-                              <UserX className="mr-1 h-3 w-3" />
-                            )}
-                            Reject
-                          </Button>
+                        <div className="shrink-0">
+                          <ApplicantActionCell
+                            enrollment={enr}
+                            processingId={processingId}
+                            onScreen={(decision) => screenApplicant(enr.bootcampId, enr, decision)}
+                            showScreenedLabel={false}
+                          />
                         </div>
                       </div>
                     ))}
@@ -369,7 +329,7 @@ export default function AdminDashboard() {
                             {sess.title}
                           </p>
                           <p className="text-[11px] text-[var(--muted-foreground)] truncate">
-                            {sess.instructor?.fullName || 'Instructor'} • {sess.bootcamp?.title || 'Cohort'}
+                            {sess.instructor?.fullName || 'Instructor'} • {sess.bootcamp?.title || 'Bootcamp'}
                           </p>
                           <p className="text-[11px] text-[var(--muted-foreground)]">
                             {formatSessionDate(sess.startTime)}{' '}
@@ -415,7 +375,7 @@ export default function AdminDashboard() {
       description: 'CSEC-ASTU specialized tracks',
     },
     {
-      title: 'Total Cohorts',
+      title: 'Total Bootcamps',
       value: bootcamps.length,
       icon: <BookOpen className="h-5 w-5 text-indigo-500" />,
       description: `${activeBootcamps.length} open or running`,
@@ -493,7 +453,7 @@ export default function AdminDashboard() {
                         <div>
                           <p className="font-semibold text-[var(--foreground)]">{div.name}</p>
                           <p className="text-[11px] text-[var(--muted-foreground)]">
-                            Slug: {div.slug} • {count} active cohorts
+                            Slug: {div.slug} • {count} active bootcamps
                           </p>
                         </div>
                         <span className="rounded-md bg-[var(--muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--muted-foreground)]">
@@ -514,7 +474,7 @@ export default function AdminDashboard() {
                 onClick={() => navigate('/dashboard/admin/bootcamps')}
               >
                 <BookOpen className="mr-1.5 h-3.5 w-3.5" />
-                Browse All Cohorts & Programs
+                Browse All Bootcamps
               </Button>
             </div>
           </Card>

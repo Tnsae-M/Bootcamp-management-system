@@ -83,7 +83,7 @@ export default function AdminSessions() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Session Approvals" />
+      <PageHeader title="Session approvals" />
 
       {/* Filter Bar: Status Tabs + Managed Bootcamp Dropdown */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -124,7 +124,7 @@ export default function AdminSessions() {
             htmlFor="admin-sessions-bootcamp-filter"
             className="text-xs font-semibold text-[var(--muted-foreground)]"
           >
-            Cohort:
+            Bootcamp:
           </label>
           <select
             id="admin-sessions-bootcamp-filter"
@@ -156,8 +156,8 @@ export default function AdminSessions() {
           icon={<CalendarDays className="h-10 w-10" />}
           title={
             statusFilter === 'PENDING'
-              ? 'No Pending Session Proposals'
-              : 'No Matching Sessions'
+              ? 'No pending session proposals'
+              : 'No matching sessions'
           }
           description={
             statusFilter === 'PENDING'
@@ -168,6 +168,7 @@ export default function AdminSessions() {
       ) : (
         <AdminSessionList
           sessions={filteredSessions}
+          allSessions={sessions}
           onRefresh={loadData}
           showBootcamp
           showCancel

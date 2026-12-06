@@ -95,7 +95,7 @@ export function StudentSessionSchedule({
         sessionId: selectedPinSessionId,
         code: trimmed,
       });
-      toast.success('Attendance verified and recorded!');
+      toast.success('Attendance verified and recorded');
       setPinCode('');
       const updated = await attendanceService.getMyAttendance();
       onAttendanceRecorded(updated);
@@ -129,7 +129,7 @@ export function StudentSessionSchedule({
     setSubmittingFeedback(true);
     try {
       await feedbackService.submitFeedback(selectedSession.id, { rating, comment });
-      toast.success('Session Feedback submitted! Thank you.');
+      toast.success('Session Feedback submitted. Thank you.');
       setFeedbackModalOpen(false);
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to submit feedback');
