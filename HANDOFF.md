@@ -1,8 +1,8 @@
 # CSEC-ASTU Bootcamp Management System (BMS) — Agent Handoff Document
 
-**Generated:** 2026-12-05  
+**Generated:** 2026-12-06  
 **Project Workspace:** `c:/web_dev_files/Bootcamp-management-system`  
-**Current State:** Backend 100% migrated to PostgreSQL & Prisma with legacy Mongoose completely removed (all 16 `*.model.js` files deleted); backend test suite 100% green (120/120 across 19 suites) and frontend unit tests green (18/18 across 4 suites). **Priority 1 (ADR-0015 & ADR-0016 API contract remediation), ADR-0012 Security/Auth Audit, ADR-0017 Scoped Role Assignment & Instructor Visibility, and Phase 1–4 Livery UI/UX tokens (`docs/ui-ux-improvement-plan.md`) are complete.** Following manual testing ([`docs/issues.md`](docs/issues.md)) and codebase feasibility research ([`docs/issues-feasibility-research.md`](docs/issues-feasibility-research.md)), a `/grill-with-docs` → `/to-spec` → `/to-tickets` pass is now complete: [`GLOSSARY.md`](GLOSSARY.md) and [`ADR-0018`](docs/adr/0018-division-member-and-guest-role-retention.md) are updated, and GitHub Spec [#1](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1) with **9 tracer-bullet sub-issues ([#2–#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1))** is published (`ready-for-agent`) and ready for **`/implement-spec #1`**.
+**Current State:** Backend 100% migrated to PostgreSQL & Prisma (`DIVISION_MEMBER` added to `enum Role` via offline migration `20261205172230_add_division_member_role`); backend Vitest unit suite 100% green (**183/183 across 22 suites**), frontend Vitest suite green (**56/56 across 6 suites**), `tsc --noEmit` passes with **0 errors**, and `vite build` succeeds cleanly. **Spec [#1](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1) and all 9 sub-issues ([#2–#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1)) plus two-axis `/code-review` fixes are complete on branch `feat/spec-1-stabilization`.** Remaining open items: Run `npx prisma migrate deploy` against live PostgreSQL, end-to-end interactive verification across roles, Backend TypeScript migration (ADR-0014), and deployment prep.
 
 ---
 
@@ -20,7 +20,7 @@ The **CSEC-ASTU Bootcamp Management System (BMS)** is the centralized management
   3. *Grading Mastery* (Average Score): Mean evaluation points awarded by instructors.
   4. *Capstone Milestones & Peer Review* (default 20% weight + 10% peer): Team milestones and peer feedback.
   - *Threshold:* Students achieving $\ge 75\%$ aggregate index are inducted into CSEC.
-- **Roles:** `SUPER_ADMIN`, `DIVISION_ADMIN`, `INSTRUCTOR`, `STUDENT`, `GUEST` (plus `DIVISION_MEMBER` queued for Prisma `Role` enum via [ADR-0018](docs/adr/0018-division-member-and-guest-role-retention.md) / Issue [#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/10)).
+- **Roles:** `SUPER_ADMIN`, `DIVISION_ADMIN`, `DIVISION_MEMBER`, `INSTRUCTOR`, `STUDENT`, `GUEST` ([ADR-0018](docs/adr/0018-division-member-and-guest-role-retention.md)).
 
 ---
 
@@ -219,22 +219,28 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
 16. **Issue Feasibility Audit, Domain Refinement, Spec & Ticket Graph (2026-12-05):**
     - Verified all 26 manual-testing findings in [`docs/issues-feasibility-research.md`](docs/issues-feasibility-research.md) against [`docs/issues.md`](docs/issues.md).
     - Resolved all design, RBAC, and domain decisions via `/grill-with-docs`: updated **Guest** in [`GLOSSARY.md`](GLOSSARY.md) and recorded [`docs/adr/0018-division-member-and-guest-role-retention.md`](docs/adr/0018-division-member-and-guest-role-retention.md).
-    - Published Spec [#1](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1) and 9 vertical-slice GitHub sub-issues with native `blocked_by` edges (`ready-for-agent`):
-      - **Unblocked frontier:** [#2](https://github.com/Tnsae-M/Bootcamp-management-system/issues/2) (Guest → Student admission), [#3](https://github.com/Tnsae-M/Bootcamp-management-system/issues/3) (Division Users & live Reports), [#4](https://github.com/Tnsae-M/Bootcamp-management-system/issues/4) (Instructor Sessions & persistent PINs), [#5](https://github.com/Tnsae-M/Bootcamp-management-system/issues/5) (Instructor Excused attendance, `milestoneNumber`, Bootcamp Resources), [#6](https://github.com/Tnsae-M/Bootcamp-management-system/issues/6) (Shared Livery UI shell, `Card`/`PageHeader`, Navbar Bell & `/dashboard/profile`).
-      - **Blocked downstream:** [#7](https://github.com/Tnsae-M/Bootcamp-management-system/issues/7) (Division Admin RBAC & Dashboard, blocked by #2), [#8](https://github.com/Tnsae-M/Bootcamp-management-system/issues/8) (Student Bootcamp detail, Group contact reveal & hiding `COMPLETED`/`ARCHIVED`, blocked by #6), [#9](https://github.com/Tnsae-M/Bootcamp-management-system/issues/9) (Division Admin Sessions & Bootcamp interior, blocked by #6, #7), [#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/10) (`DIVISION_MEMBER` migration & Induction Review UI, blocked by #9).
+    - Published and executed Spec [#1](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1) and all 9 vertical-slice GitHub sub-issues ([#2–#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1)) on integration branch `feat/spec-1-stabilization`:
+      - [#2](https://github.com/Tnsae-M/Bootcamp-management-system/issues/2): One-click `APPLICANT` Admit/Reject (modal removed), transactional `STUDENT` Role Assignment with `GUEST` retention, and `authSlice` `activeRole` auto-promotion.
+      - [#3](https://github.com/Tnsae-M/Bootcamp-management-system/issues/3): Division-scoped `GET/PUT /api/users`, password reset boundary, Division-scoped `GET /api/reports/analytics`, and live `AdminReports` KPIs.
+      - [#4](https://github.com/Tnsae-M/Bootcamp-management-system/issues/4): Session proposal ISO timestamp & timing validation, Prisma error sanitization, `CalendarDays` icons, and `APPROVED`-only inline Attendance PINs with expired reopen UI.
+      - [#5](https://github.com/Tnsae-M/Bootcamp-management-system/issues/5): `EXCUSED` `overrideNote` support, `GROUP_MILESTONE` `milestoneNumber` field, and Bootcamp-required Resources (file upload or external URL) with scoped `GET /api/resources`.
+      - [#6](https://github.com/Tnsae-M/Bootcamp-management-system/issues/6): Livery UI shell (`Navbar` 72px height, Bell & `/dashboard/profile` wiring, `<Breadcrumbs />` removed, `Sidebar` neutral active pill, `Card` elevation polish, and 5–8 word `PageHeader` subtitles strictly on the 4 main role Dashboards).
+      - [#7](https://github.com/Tnsae-M/Bootcamp-management-system/issues/7): `superAdminNav` vs. `divisionAdminNav` split, `SUPER_ADMIN` route guards, scoped managed Bootcamps & `GET /api/enrollments/division/:divisionId`, and live Division Admin Dashboard.
+      - [#8](https://github.com/Tnsae-M/Bootcamp-management-system/issues/8): Clickable Student Bootcamp tiles → `StudentBootcampDetail`, Group member `telegramUsername`/`email` reveal, `StudentProgress` cleanup, and hiding `COMPLETED`/`ARCHIVED` Bootcamps across Student & Guest portals.
+      - [#9](https://github.com/Tnsae-M/Bootcamp-management-system/issues/9): `rejectionNote` persistence, `AdminSessions` cross-cohort approval queue, and tabbed `AdminBootcampDetail` interior.
+      - [#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/10): `DIVISION_MEMBER` Prisma enum + offline SQL migration `20261205172230_add_division_member_role`, real Weighted Score + `AuditLog` + leaderboard `enrollmentId`/status retention, and `AdminInduction` + Bootcamp Detail Induction tab.
+      - **Code Review Fix Pass:** Fixed `resource.controller.js` `next(error)` forwarding & `X-Active-Role` upload access, added `requiredRole` guards on `/dashboard/{instructor,student,guest}`, added Session overlap conflict warnings in `AdminSessions`/`AdminSessionList`, extracted shared `ApplicantActionCell` & `EnrollmentScreeningList`, removed nested bordered weight boxes on `GuestDashboard`/`StudentBootcampDetail`, and enforced `GLOSSARY.md` wording.
 
 ---
 
 ## 7. What the Next Session Can Focus On
 
-1. **Execute Spec #1 via `/implement-spec #1` (Primary Next Step):**
-   - Run `/implement-spec #1` to work the GitHub sub-issue task graph (`#2`–`#10`) onto an integration branch in isolated worktrees, driving each ticket with `/tdd` against the agreed Vitest + TypeScript/Vite seams, merging completed tickets, unlocking downstream issues (`#7` → `#9` → `#10`, `#8`), and finishing with `/code-review`.
-   - Note: Ticket [#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/10) includes a Prisma schema enum migration (`DIVISION_MEMBER`) and `backend/prisma/seed.js` / local DB migration verification.
-2. **End-to-End Interactive Verification:**
-   - Test flows live across roles after `/implement-spec #1` lands (Guest apply $\rightarrow$ Admin one-click Admit $\rightarrow$ Student Bootcamp detail & PIN attendance $\rightarrow$ Instructor Session/PIN/Resource/Milestone $\rightarrow$ Division Admin Session approval & Induction override).
-3. **Backend TypeScript Migration (ADR-0014):**
-   - Migrate backend `src/**/*.js` → `.ts` and `tests/**/*.js` → `.ts` after Spec #1 stabilizes.
-4. **Deployment Preparation:**
+1. **Apply DB Migration & End-to-End Interactive Verification (Priority #1):**
+   - Apply the offline `DIVISION_MEMBER` migration (`npx prisma migrate deploy` inside `backend/`) against live PostgreSQL and optionally re-run `npm run seed --prefix backend`.
+   - Verify flows live across roles on `feat/spec-1-stabilization` (Guest apply $\rightarrow$ Admin one-click Admit $\rightarrow$ Student Bootcamp detail & PIN attendance $\rightarrow$ Instructor Session/PIN/Resource/Milestone $\rightarrow$ Division Admin Session approval & Induction override) and merge `feat/spec-1-stabilization` into `main` when ready.
+2. **Backend TypeScript Migration (ADR-0014):**
+   - Migrate backend `src/**/*.js` → `.ts` and `tests/**/*.js` → `.ts`.
+3. **Deployment Preparation:**
    - Dockerfile creation/review, production environment variable validation, and CI/CD check scripts.
 
 ---
@@ -243,9 +249,7 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
 
 When resuming work on this repository, the next agent should invoke:
 
-- `implement-spec` — Primary orchestrator to execute Spec [#1](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1) and its blocking sub-issues ([#2–#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1)) on an integration branch.
-- `tdd` — Required per implementer subagent at the pre-agreed Vitest service/guard/store seams.
-- `code-review` — Two-axis (Standards + Spec) review over the final integration branch before resolving tickets.
-- `domain-modeling` — To keep `GLOSSARY.md` terms (`Group`, `Group Leader`, `Bootcamp`, `Division Member`, `Session`) and `ADR-0018` consistent.
 - `codebase-design` — To preserve the deep module boundaries established in Tier 1 and Tier 2 primitives.
-- `diagnosing-bugs` — If any live runtime API, Prisma migration, or PostgreSQL issue appears during verification.
+- `domain-modeling` — To keep `GLOSSARY.md` terms (`Group`, `Group Leader`, `Bootcamp`, `Division Member`, `Session`) and `ADR-0018` consistent.
+- `diagnosing-bugs` — If any live runtime API, Prisma migration, or PostgreSQL issue appears during end-to-end verification.
+- `tdd` — When introducing new API endpoints or complex feature slices.
