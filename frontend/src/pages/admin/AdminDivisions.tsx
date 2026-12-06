@@ -286,7 +286,7 @@ export default function AdminDivisions() {
         <form onSubmit={handleCreateSubmit} className="space-y-4">
           <FormField label="Division Name" required>
             <Input
-              placeholder="e.g. Cybersecurity & Defense"
+              placeholder="e.g. Cybersecurity"
               value={name}
               onChange={(e) => handleNameChange(e.target.value)}
               disabled={creating}
@@ -295,7 +295,7 @@ export default function AdminDivisions() {
 
           <FormField label="URL Slug / Identifier" required hint="Alphanumeric lowercase identifier with dashes">
             <Input
-              placeholder="cybersecurity-defense"
+              placeholder="cybersecurity"
               value={slug}
               onChange={(e) => setSlug(e.target.value)}
               disabled={creating}

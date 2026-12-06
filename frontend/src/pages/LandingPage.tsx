@@ -34,7 +34,7 @@ export default function LandingPage() {
       skills: ['Data Structures', 'Algorithms', 'Graph Theory', 'Dynamic Programming'],
     },
     {
-      title: 'Cybersecurity & Defense',
+      title: 'Cybersecurity',
       icon: Shield,
       color: 'text-red-500 bg-red-500/10 border-red-500/20',
       description:
@@ -42,7 +42,7 @@ export default function LandingPage() {
       skills: ['Web Pentesting', 'Network Security', 'Cryptography', 'Reverse Engineering'],
     },
     {
-      title: 'Software Engineering & Web',
+      title: 'Development',
       icon: Code2,
       color: 'text-blue-500 bg-blue-500/10 border-blue-500/20',
       description:
@@ -50,7 +50,7 @@ export default function LandingPage() {
       skills: ['React & Next.js', 'Node.js & Go', 'PostgreSQL', 'Docker & DevOps'],
     },
     {
-      title: 'Applied AI & Data Science',
+      title: 'Data Science',
       icon: Cpu,
       color: 'text-purple-500 bg-purple-500/10 border-purple-500/20',
       description:

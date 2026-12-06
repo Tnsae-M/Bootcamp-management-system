@@ -363,10 +363,10 @@ Authorization: Bearer {{ACCESS_TOKEN}}
 **Expected Response:**
 ```json
 [
-  { "name": "Cybersecurity Division",              "slug": "cybersecurity" },
-  { "name": "Development Division",                "slug": "development" },
-  { "name": "Competitive Programming Division",    "slug": "competitive-programming" },
-  { "name": "Applied AI Division",                 "slug": "applied-ai" }
+  { "name": "Cybersecurity",              "slug": "cybersecurity" },
+  { "name": "Development",                "slug": "development" },
+  { "name": "Competitive Programming",    "slug": "competitive-programming" },
+  { "name": "Data Science",             "slug": "data-science" }
 ]
 ```
 **Status:** `200 OK`

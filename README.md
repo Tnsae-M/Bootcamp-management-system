@@ -21,9 +21,9 @@ BMS streamlines the operation of intensive multi-Division Bootcamps, enforces gl
 
 - Division-scoped Bootcamp tracks:
   - **Competitive Programming:** ICPC problem-solving, algorithms, graph theory, dynamic programming.
-  - **Cybersecurity & Defense:** Network security, web pentesting, cryptography, reverse engineering, CTF drills.
-  - **Software Engineering & Web:** Modern fullstack stacks, distributed systems, PostgreSQL, Docker, DevOps.
-  - **Applied AI & Data Science:** Machine learning foundations, neural networks, data pipelines, model evaluation.
+  - **Cybersecurity:** Network security, web pentesting, cryptography, reverse engineering, CTF drills.
+  - **Development:** Modern fullstack stacks, distributed systems, PostgreSQL, Docker, DevOps.
+  - **Data Science:** Machine learning foundations, neural networks, data pipelines, model evaluation.
 
 ### ⏱️ 2. Dynamic Time-Sensitive Attendance Codes
 
@@ -194,7 +194,7 @@ Both frontend and backend are covered by automated Vitest unit/contract suites (
 npm test --prefix backend
 ```
 
-*Output: 22 test files passed, 183 passed out of 183 tests (using mocked/injected Prisma clients).*
+_Output: 22 test files passed, 183 passed out of 183 tests (using mocked/injected Prisma clients)._
 
 ### Running Frontend Tests (56 tests)
 
@@ -202,7 +202,7 @@ npm test --prefix backend
 npm test --prefix frontend
 ```
 
-*Output: 6 test files passed, 56 passed out of 56 tests.*
+_Output: 6 test files passed, 56 passed out of 56 tests._
 
 ### Running Frontend Typecheck
 
@@ -210,7 +210,7 @@ npm test --prefix frontend
 npm run lint --prefix frontend
 ```
 
-*Output: `tsc --noEmit` exited with Code 0 (Zero errors).*
+_Output: `tsc --noEmit` exited with Code 0 (Zero errors)._
 
 ### Running Frontend Production Build
 
@@ -218,41 +218,41 @@ npm run lint --prefix frontend
 npm run build --prefix frontend
 ```
 
-*Output: All 1,960 modules transformed and built cleanly into `dist/`.*
+_Output: All 1,960 modules transformed and built cleanly into `dist/`._
 
 ---
 
 ## 📜 Architectural Decision Records (ADRs)
 
-| ADR | Title | Decision Summary |
-|---|---|---|
-| [ADR-0004](docs/adr/0004-bootcamp-is-the-core-unit.md) | Bootcamp as Core Unit | Bootcamps under Divisions own Sessions, Tasks, Groups, Enrollments, and Induction. |
-| [ADR-0005](docs/adr/0005-roles-are-context-scoped.md) | Context-Scoped Roles | Role Assignments pair a Role with `GLOBAL`, `DIVISION`, or `BOOTCAMP` scope. |
-| [ADR-0006](docs/adr/0006-postgresql-replaces-mongodb.md) | PostgreSQL & Prisma | Relational schema and Prisma ORM replace MongoDB/Mongoose. |
-| [ADR-0007](docs/adr/0007-sessions-are-globally-no-overlap.md) | Global No-Overlap Sessions | Approved Sessions cannot overlap globally across Divisions. |
-| [ADR-0008](docs/adr/0008-induction-is-human-decision.md) | Human Induction Authority | Weighted Scores serve as recommendations (`>= 75%`); Division Admins decide with Audit Log tracking. |
-| [ADR-0009](docs/adr/0009-telegram-is-external-notification-channel.md) | Telegram Notifications | In-app Notifications persist; Telegram delivery is best-effort alongside them. |
-| [ADR-0010](docs/adr/0010-frontend-state-management-rtk.md) | Frontend State Management | Redux Toolkit (10 slices) + Axios client + typed async thunks. |
-| [ADR-0011](docs/adr/0011-frontend-route-partitioning-by-role.md) | Route Partitioning by Role | Distinct portals under `/dashboard/:role/*` with role guards and active role switching. |
-| [ADR-0012](docs/adr/0012-hybrid-auth-httponly-cookies.md) | Hybrid Authentication | `httpOnly` refresh token cookie + short-lived in-memory Bearer token with silent refresh queue. |
-| [ADR-0013](docs/adr/0013-two-tier-ui-deep-primitives.md) | Two-Tier UI Primitives | Tier 1 (Radix/Tailwind base) + Tier 2 (deep domain primitives encapsulating domain mapping). |
-| [ADR-0015](docs/adr/0015-frontend-backend-route-alignment-audit.md) | Route Alignment Audit | Cross-referenced frontend services against backend routes to eliminate 404 mismatches. |
-| [ADR-0016](docs/adr/0016-api-contract-audit-and-cleanup.md) | API Contract Cleanup | Aligned service contracts, removed dead aliases, and standardized uppercase role guards. |
-| [ADR-0017](docs/adr/0017-scoped-role-assignment-and-instructor-visibility.md) | Scoped Roles & Instructor Visibility | Persisted scoped `UserRoleAssignment` mutations and `X-Active-Role` Bootcamp visibility filtering. |
-| [ADR-0018](docs/adr/0018-division-member-and-guest-role-retention.md) | `DIVISION_MEMBER` & `GUEST` Retention | Added `DIVISION_MEMBER` to Prisma `Role` enum (without a 5th portal in v1) and retained `GUEST` alongside `STUDENT` on admission with `activeRole` auto-promotion. |
+| ADR                                                                           | Title                                 | Decision Summary                                                                                                                                                   |
+| ----------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [ADR-0004](docs/adr/0004-bootcamp-is-the-core-unit.md)                        | Bootcamp as Core Unit                 | Bootcamps under Divisions own Sessions, Tasks, Groups, Enrollments, and Induction.                                                                                 |
+| [ADR-0005](docs/adr/0005-roles-are-context-scoped.md)                         | Context-Scoped Roles                  | Role Assignments pair a Role with `GLOBAL`, `DIVISION`, or `BOOTCAMP` scope.                                                                                       |
+| [ADR-0006](docs/adr/0006-postgresql-replaces-mongodb.md)                      | PostgreSQL & Prisma                   | Relational schema and Prisma ORM replace MongoDB/Mongoose.                                                                                                         |
+| [ADR-0007](docs/adr/0007-sessions-are-globally-no-overlap.md)                 | Global No-Overlap Sessions            | Approved Sessions cannot overlap globally across Divisions.                                                                                                        |
+| [ADR-0008](docs/adr/0008-induction-is-human-decision.md)                      | Human Induction Authority             | Weighted Scores serve as recommendations (`>= 75%`); Division Admins decide with Audit Log tracking.                                                               |
+| [ADR-0009](docs/adr/0009-telegram-is-external-notification-channel.md)        | Telegram Notifications                | In-app Notifications persist; Telegram delivery is best-effort alongside them.                                                                                     |
+| [ADR-0010](docs/adr/0010-frontend-state-management-rtk.md)                    | Frontend State Management             | Redux Toolkit (10 slices) + Axios client + typed async thunks.                                                                                                     |
+| [ADR-0011](docs/adr/0011-frontend-route-partitioning-by-role.md)              | Route Partitioning by Role            | Distinct portals under `/dashboard/:role/*` with role guards and active role switching.                                                                            |
+| [ADR-0012](docs/adr/0012-hybrid-auth-httponly-cookies.md)                     | Hybrid Authentication                 | `httpOnly` refresh token cookie + short-lived in-memory Bearer token with silent refresh queue.                                                                    |
+| [ADR-0013](docs/adr/0013-two-tier-ui-deep-primitives.md)                      | Two-Tier UI Primitives                | Tier 1 (Radix/Tailwind base) + Tier 2 (deep domain primitives encapsulating domain mapping).                                                                       |
+| [ADR-0015](docs/adr/0015-frontend-backend-route-alignment-audit.md)           | Route Alignment Audit                 | Cross-referenced frontend services against backend routes to eliminate 404 mismatches.                                                                             |
+| [ADR-0016](docs/adr/0016-api-contract-audit-and-cleanup.md)                   | API Contract Cleanup                  | Aligned service contracts, removed dead aliases, and standardized uppercase role guards.                                                                           |
+| [ADR-0017](docs/adr/0017-scoped-role-assignment-and-instructor-visibility.md) | Scoped Roles & Instructor Visibility  | Persisted scoped `UserRoleAssignment` mutations and `X-Active-Role` Bootcamp visibility filtering.                                                                 |
+| [ADR-0018](docs/adr/0018-division-member-and-guest-role-retention.md)         | `DIVISION_MEMBER` & `GUEST` Retention | Added `DIVISION_MEMBER` to Prisma `Role` enum (without a 5th portal in v1) and retained `GUEST` alongside `STUDENT` on admission with `activeRole` auto-promotion. |
 
 ---
 
 ## 👥 Roles & Canonical Permissions
 
-| Role | Scope | Key Capabilities |
-|---|---|---|
-| **SUPER_ADMIN** | Global | Platform-wide governance, Division CRUD, Audit Log, global Reports, cross-Division user/role management. |
-| **DIVISION_ADMIN** | Division | Launch Division Bootcamps, configure Induction weights, screen Applicants, approve/reject Sessions, manage Division Users & Reports, record Induction Decisions. |
-| **DIVISION_MEMBER** | Division | Earned recognition status granted upon formal Induction (`INDUCTED`); continues using `STUDENT`, `INSTRUCTOR`, or `GUEST` portals in v1. |
-| **INSTRUCTOR** | Bootcamp | Propose Sessions, manage active/expired Attendance Codes, author `INDIVIDUAL` and `GROUP_MILESTONE` Tasks, grade Submissions, override Attendance, publish Bootcamp Resources. |
-| **STUDENT** | Bootcamp | View active Bootcamps and Signal Allocation, check in with Attendance Codes, submit Tasks, collaborate in Groups, track 4-signal Progress. |
-| **GUEST** | Global | Browse `OPEN` Bootcamps across Divisions, submit Applications, track screening status, manage profile (retained after `STUDENT` admission). |
+| Role                | Scope    | Key Capabilities                                                                                                                                                               |
+| ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **SUPER_ADMIN**     | Global   | Platform-wide governance, Division CRUD, Audit Log, global Reports, cross-Division user/role management.                                                                       |
+| **DIVISION_ADMIN**  | Division | Launch Division Bootcamps, configure Induction weights, screen Applicants, approve/reject Sessions, manage Division Users & Reports, record Induction Decisions.               |
+| **DIVISION_MEMBER** | Division | Earned recognition status granted upon formal Induction (`INDUCTED`); continues using `STUDENT`, `INSTRUCTOR`, or `GUEST` portals in v1.                                       |
+| **INSTRUCTOR**      | Bootcamp | Propose Sessions, manage active/expired Attendance Codes, author `INDIVIDUAL` and `GROUP_MILESTONE` Tasks, grade Submissions, override Attendance, publish Bootcamp Resources. |
+| **STUDENT**         | Bootcamp | View active Bootcamps and Signal Allocation, check in with Attendance Codes, submit Tasks, collaborate in Groups, track 4-signal Progress.                                     |
+| **GUEST**           | Global   | Browse `OPEN` Bootcamps across Divisions, submit Applications, track screening status, manage profile (retained after `STUDENT` admission).                                    |
 
 ---
 

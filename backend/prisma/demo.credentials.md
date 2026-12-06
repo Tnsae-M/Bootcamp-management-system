@@ -4,11 +4,11 @@
 | Division Admin | `dev.admin@csec.astu.edu.et` | `Admin123!` | Development Division Head |
 | Division Admin | `cyber.admin@csec.astu.edu.et` | `Admin123!` | Cybersecurity Head (reviews session proposals) |
 | Division Admin | `cp.admin@csec.astu.edu.et` | `Admin123!` | Competitive Programming Head |
-| Division Admin | `ai.admin@csec.astu.edu.et` | `Admin123!` | Applied AI Head |
+| Division Admin | `ai.admin@csec.astu.edu.et` | `Admin123!` | Data Science Head |
 | Instructor | `cyber.instructor@csec.astu.edu.et` | `Password123!` | Cybersecurity Lead (live PIN `749201`, grades labs) |
 | Instructor | `instructor@csec.astu.edu.et` | `Password123!` | Web Development Lead |
 | Instructor | `cp.instructor@csec.astu.edu.et` | `Password123!` | Competitive Programming Coach |
-| Instructor | `ai.instructor@csec.astu.edu.et` | `Password123!` | Applied AI Lead (live PIN `518304`, grades labs) |
+| Instructor | `ai.instructor@csec.astu.edu.et` | `Password123!` | Data Science Lead (live PIN `518304`, grades labs) |
 | Student | `student@csec.astu.edu.et` | `Password123!` | Abebe Bikila (Cyber & Web active, Alpha Leader, 2025 Inducted; can test PIN `749201`) |
 | Student | `selam.student@csec.astu.edu.et` | `Password123!` | Selamawit Tadesse (top rank, 2025 Inducted, active in Cyber & AI) |
 | Student | `kidus.student@csec.astu.edu.et` | `Password123!` | Kidus Yohannes (Cyber RedTeam Phoenix Leader & AI student) |

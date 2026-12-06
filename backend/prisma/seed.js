@@ -84,48 +84,78 @@ async function seedDivisions() {
   const divisionDefs = [
     {
       key: "cybersecurity",
-      name: "Cybersecurity Division",
+      name: "Cybersecurity",
       slug: "cybersecurity",
+      legacySlugs: [],
+      legacyNames: ["Cybersecurity Division", "Cybersecurity & Defense"],
       description:
-        "Offensive and defensive cybersecurity, CTF training, binary exploitation, and network security.",
+        "Network security, web pentesting, cryptography, reverse engineering, and CTF drills.",
     },
     {
       key: "development",
-      name: "Development Division",
+      name: "Development",
       slug: "development",
+      legacySlugs: [],
+      legacyNames: ["Development Division", "Software Engineering & Web"],
       description:
-        "Full-stack software engineering, modern web applications, distributed systems, and open source.",
+        "Modern fullstack stacks, distributed systems, PostgreSQL, Docker, and DevOps.",
     },
     {
       key: "competitive-programming",
-      name: "Competitive Programming Division",
+      name: "Competitive Programming",
       slug: "competitive-programming",
+      legacySlugs: [],
+      legacyNames: ["Competitive Programming Division"],
       description:
-        "Data structures, algorithms, problem solving, and ICPC competition preparation.",
+        "ICPC problem-solving, algorithms, graph theory, and dynamic programming.",
     },
     {
-      key: "applied-ai",
-      name: "Applied AI Division",
-      slug: "applied-ai",
+      key: "data-science",
+      name: "Data Science",
+      slug: "data-science",
+      legacySlugs: ["applied-ai"],
+      legacyNames: ["Applied AI Division", "Applied AI & Data Science"],
       description:
-        "Applied machine learning, neural networks, natural language processing, and computer vision systems.",
+        "Machine learning foundations, neural networks, data pipelines, and model evaluation.",
     },
   ];
 
   const divisions = {};
   for (const def of divisionDefs) {
-    const id = deterministicUuid(`division:${def.key}`);
-    divisions[def.key] = await prisma.division.upsert({
-      where: { slug: def.slug },
-      update: { name: def.name, description: def.description, isArchived: false },
-      create: {
-        id,
-        name: def.name,
-        slug: def.slug,
-        description: def.description,
-        isArchived: false,
+    // Match by target slug/name or legacy slug/name so existing DB rows update in-place without changing Division.id
+    const existing = await prisma.division.findFirst({
+      where: {
+        OR: [
+          { slug: def.slug },
+          { name: def.name },
+          ...def.legacySlugs.map((slug) => ({ slug })),
+          ...def.legacyNames.map((name) => ({ name })),
+        ],
       },
     });
+
+    if (existing) {
+      divisions[def.key] = await prisma.division.update({
+        where: { id: existing.id },
+        data: {
+          name: def.name,
+          slug: def.slug,
+          description: def.description,
+          isArchived: false,
+        },
+      });
+    } else {
+      const id = deterministicUuid(`division:${def.key}`);
+      divisions[def.key] = await prisma.division.create({
+        data: {
+          id,
+          name: def.name,
+          slug: def.slug,
+          description: def.description,
+          isArchived: false,
+        },
+      });
+    }
   }
   console.log(`✅ Seeded ${Object.keys(divisions).length} Divisions`);
   return divisions;
@@ -195,7 +225,7 @@ async function seedUsers(divisions) {
       telegramUsername: "beth_ai",
       telegramChatId: "100000005",
       passwordHash: adminPasswordHash,
-      roles: [{ role: "DIVISION_ADMIN", scopeType: "DIVISION", scopeId: divisions["applied-ai"].id }],
+      roles: [{ role: "DIVISION_ADMIN", scopeType: "DIVISION", scopeId: divisions["data-science"].id }],
       prefs: { inApp: true, telegram: true, emailDigest: "daily" },
     },
     // Instructors (1 per division)
@@ -453,7 +483,7 @@ async function seedBootcamps(divisions, users) {
     },
     {
       key: "ai-2026",
-      divisionId: divisions["applied-ai"].id,
+      divisionId: divisions["data-science"].id,
       title: "Applied AI & LLM Engineering Bootcamp 2026",
       description:
         "Hands-on engineering cohort building transformer pipelines, retrieval-augmented generation systems, and evaluation harnesses.",
@@ -507,7 +537,7 @@ async function seedBootcamps(divisions, users) {
     },
     {
       key: "ai-research-draft",
-      divisionId: divisions["applied-ai"].id,
+      divisionId: divisions["data-science"].id,
       title: "Computer Vision & Robotics Lab 2026",
       description:
         "Upcoming research-focused cohort on edge inference, multimodal perception, and autonomous robotics.",

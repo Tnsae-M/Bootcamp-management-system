@@ -8,7 +8,7 @@
 
 ## 1. Project Overview & Ubiquitous Language
 
-The **CSEC-ASTU Bootcamp Management System (BMS)** is the centralized management platform engineered for the Computer Science & Engineering Club at Adama Science and Technology University (ASTU). It manages specialized division bootcamps (Competitive Programming, Cybersecurity & Defense, Software Engineering, Applied AI), cohort lifecycle phases, dynamic session attendance PIN verification, deliverable submissions, and computes transparent graduation induction using a multi-signal evaluation model.
+The **CSEC-ASTU Bootcamp Management System (BMS)** is the centralized management platform engineered for the Computer Science & Engineering Club at Adama Science and Technology University (ASTU). It manages specialized division bootcamps (Competitive Programming, Cybersecurity, Development, Data Science), cohort lifecycle phases, dynamic session attendance PIN verification, deliverable submissions, and computes transparent graduation induction using a multi-signal evaluation model.
 
 ### Ubiquitous Language Key Terms
 
@@ -128,7 +128,7 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
 | **DIVISION_ADMIN** | `dev.admin@csec.astu.edu.et` | `Admin123!` | Development Division Head |
 | **DIVISION_ADMIN** | `cyber.admin@csec.astu.edu.et` | `Admin123!` | Cybersecurity Division Head (Reviews Session proposals) |
 | **DIVISION_ADMIN** | `cp.admin@csec.astu.edu.et` | `Admin123!` | Competitive Programming Division Head |
-| **DIVISION_ADMIN** | `ai.admin@csec.astu.edu.et` | `Admin123!` | Applied AI Division Head |
+| **DIVISION_ADMIN** | `ai.admin@csec.astu.edu.et` | `Admin123!` | Data Science Division Head |
 | **INSTRUCTOR** | `cyber.instructor@csec.astu.edu.et` | `Password123!` | Cybersecurity Lead (manages active sessions, grading, PIN) |
 | **INSTRUCTOR** | `instructor@csec.astu.edu.et` | `Password123!` | Web Development Lead |
 | **INSTRUCTOR** | `cp.instructor@csec.astu.edu.et` | `Password123!` | Competitive Programming Coach |
