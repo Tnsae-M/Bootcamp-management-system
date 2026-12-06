@@ -150,6 +150,23 @@ _Avoid_: alert, message (use Notification)
 An append-only record of sensitive system actions: induction overrides, attendance overrides, role changes, and session cancellations. Never deleted.
 _Avoid_: activity log, history
 
+## Bootcamp Lifecycle
+
+```text
+DRAFT (created and configured) → OPEN (published to Guests, accepting Applications)
+OPEN → SCREENING (Applications closed; Division Admin accepts/rejects Applicants)
+SCREENING → ACTIVE (training underway; scoring weights locked)
+ACTIVE → COMPLETED (training ended; Weighted Scores and Induction Decisions finalized)
+DRAFT | OPEN | SCREENING | ACTIVE | COMPLETED → ARCHIVED (terminal read-only record)
+```
+
+- **DRAFT**: Initial setup state where the **Division Admin** configures schedule dates, capacity, and **Weighted Score** weights before publishing.
+- **OPEN**: Listed to **Guests** and accepting **Applications**.
+- **SCREENING**: Applications are closed while the **Division Admin** accepts or rejects **Applicants** (accepted **Applicants** become **Students**).
+- **ACTIVE**: **Bootcamp** is underway with **Sessions**, **Tasks**, **Groups**, and **Attendance Records**; **Weighted Score** weights are locked.
+- **COMPLETED**: Training has concluded and **Induction** outcomes are finalized.
+- **ARCHIVED**: Permanent read-only state for retired **Bootcamps**; no further transitions are allowed.
+
 ## Student Lifecycle
 
 ```text
