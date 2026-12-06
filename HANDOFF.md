@@ -2,7 +2,7 @@
 
 **Generated:** 2026-12-06  
 **Project Workspace:** `c:/web_dev_files/Bootcamp-management-system`  
-**Current State:** Backend 100% migrated to PostgreSQL & Prisma (`DIVISION_MEMBER` added to `enum Role` via offline migration `20261205172230_add_division_member_role`); backend Vitest unit suite 100% green (**183/183 across 22 suites**), frontend Vitest suite green (**56/56 across 6 suites**), `tsc --noEmit` passes with **0 errors**, and `vite build` succeeds cleanly. **Spec [#1](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1) and all 9 sub-issues ([#2–#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1)) plus two-axis `/code-review` fixes are complete on branch `feat/spec-1-stabilization`.** Remaining open items: Run `npx prisma migrate deploy` against live PostgreSQL, end-to-end interactive verification across roles, Backend TypeScript migration (ADR-0014), and deployment prep.
+**Current State:** Backend 100% migrated to PostgreSQL & Prisma (`DIVISION_MEMBER` added to `enum Role` via offline migration `20261205172230_add_division_member_role`); **Spec [#1](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1) and all 9 sub-issues ([#2–#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/1)), two-axis `/code-review` fixes, division name updates (`7d7f6e9`), and the frontend responsive design audit ([`docs/responsive-design-research.md`](docs/responsive-design-research.md)) are complete on branch `feat/spec-1-stabilization`.** Baseline verification at `3127b74`: backend Vitest (**183/183 across 22 suites**), frontend Vitest (**56/56 across 6 suites**), `tsc --noEmit` (**0 errors**), and `vite build` passing. Working tree currently holds uncommitted backend Prisma/middleware hardening (`prisma.js`, `error.middleware.js`, `validate.middleware.js`, +2 new test files bringing `backend/tests/` to 24 files) and 2 new open issues in [`docs/issues.md`](docs/issues.md). Remaining open items: Apply `npx prisma migrate deploy`, E2E interactive verification, frontend responsive design remediation, open `docs/issues.md` session/PIN fixes, Backend TypeScript migration (ADR-0014), and deployment prep.
 
 ---
 
@@ -38,6 +38,8 @@ Consult the ratified ADR documents:
 - [ADR-0017: Scoped Role Assignment & Instructor Visibility](docs/adr/0017-scoped-role-assignment-and-instructor-visibility.md) — Implemented remediation for `user.service.js` persisting `UserRoleAssignment` updates, canonical role normalization, ADR-0005 `scopeType`/`scopeId` management in `AdminUsers.tsx`, and instructor-scoped sessions/tasks/attendance views.
 - [ADR-0018: `DIVISION_MEMBER` Role in Schema and `GUEST` Role Retention on Admission](docs/adr/0018-division-member-and-guest-role-retention.md) — Accepted decision adding `DIVISION_MEMBER` to Prisma `enum Role` (without a 5th portal in v1) and retaining `GUEST` alongside `STUDENT` on admission with `activeRole` auto-promotion.
 - [UI/UX Improvement Plan (Livery-Adapted)](docs/ui-ux-improvement-plan.md) — Structure, motion, 8px radii, 4px grid, and direct voice adapted from Udemy design kit while preserving CSEC-ASTU brand colors (`#2563eb` / `#3b82f6`).
+- [Responsive Design Research & Audit](docs/responsive-design-research.md) — Primary-source audit of `frontend/` across laptop (`1024px–1440px`), mobile (`<640px`/`<768px`), and tablet (`640px–1023px`) viewports, with prioritized P0–P2 remediation tasks.
+- [Division Names Research](docs/division-names-research.md) — Alignment of division naming across seed data, landing page, and documentation.
 
 ---
 
@@ -46,27 +48,28 @@ Consult the ratified ADR documents:
 ### Backend (`/backend`)
 
 - `src/app.js`: Express app with CORS (`credentials: true`, whitelist ports 3000 & 5173), `cookie-parser`, JSON parsing, error middleware. All endpoints mounted at `/api`.
-- `src/routes/index.js`: Mounted module routers (`/auth`, `/users`, `/divisions`, `/bootcamps`, `/sessions`, `/attendance`, `/enrollments`, `/tasks`, `/submissions`, `/progress`, `/reports`, `/groups`, `/resources`, `/audit`).
+- `src/routes/index.js`: Mounted module routers (`/auth`, `/users`, `/divisions`, `/bootcamps`, `/sessions`, `/attendance`, `/enrollments`, `/tasks`, `/submissions`, `/progress`, `/reports`, `/groups`, `/resources`, `/audit`, `/feedback`, `/induction`, `/notifications`, `/projects`, `/scoring`).
 - `src/modules/auth/`: Hybrid auth implementation returning sanitized user with `roles` array and tokens.
 - `src/modules/`: 100% PostgreSQL via Prisma ORM. Mongoose completely purged (`mongoose` removed from `package.json`, 16 legacy `*.model.js` files deleted).
 - `prisma/schema.prisma`: Comprehensive schema definitions for PostgreSQL (`csec_bms_db`).
-- `tests/`: 19 Vitest test suites (120 tests passing).
+- `tests/`: 24 Vitest test files (`183/183` across 22 suites verified at `3127b74`, plus `prisma.config.test.js` & `validate.middleware.test.js` in current working tree).
 
 ### Frontend (`/frontend`)
 
-- `src/api/client.ts`: Axios instance with `withCredentials: true`, Bearer interceptor, and 401 automatic silent refresh retry queue.
-- `src/app/store.ts`: Redux Toolkit store with 10 slices (`auth`, `bootcamps`, `sessions`, `tasks`, `attendance`, `groups`, `enrollments`, `reports`, `feedback`, `ui`).
-- `src/config/navigation.ts`: Declarative navigation seam providing per-role navigation trees (`getNavForRole`, `getDashboardRoot`).
+- `src/api/client.ts`: Axios instance with `withCredentials: true`, Bearer interceptor, `X-Active-Role` header, and 401 automatic silent refresh retry queue.
+- `src/app/store.ts`: Redux Toolkit store with slices (`auth`, `bootcamps`, `sessions`, `tasks`, `attendance`, `groups`, `enrollments`, `reports`, `feedback`, `ui`).
+- `src/config/navigation.ts`: Declarative navigation seam providing per-role navigation trees (`getNavForRole`, `getDashboardRoot`, `superAdminNav` vs. `divisionAdminNav`).
 - `src/components/ui/`: Tier 1 primitives (`Button`, `Input`, `Textarea`, `Card`, `Skeleton`, `FormField`, `Badge`, `Modal`, `EmptyState`, `Separator`).
-- `src/components/common/`: Tier 2 deep domain primitives (`Logo`, `PageHeader`, `StatusBadge`, `StatGrid`, `DataTable`, `Breadcrumbs`).
-- `src/components/layout/`: `Sidebar` (collapsible 256px $\leftrightarrow$ 60px), `Navbar` (with multi-role switcher), `DashboardLayout`, and `ProtectedRoute`.
+- `src/components/common/`: Tier 2 deep domain primitives (`Logo`, `PageHeader`, `StatusBadge`, `StatGrid`, `DataTable`).
+- `src/components/admin/` & `src/components/student/`: Feature components (`AdminInductionPanel`, `AdminSessionList`, `ApplicantActionCell`, `EnrollmentScreeningList`, `StudentSessionSchedule`).
+- `src/components/layout/`: `Sidebar` (collapsible 256px $\leftrightarrow$ 60px), `Navbar` (72px bar with multi-role switcher, Bell & Profile links), `DashboardLayout`, and `ProtectedRoute`.
 - `src/pages/`:
   - Public/Auth: `LandingPage`, `LoginPage`, `RegisterPage`, `ForgotPasswordPage`, `ResetPasswordPage`, `VerifyEmailPage`, `NotFoundPage`.
   - Guest (`/dashboard/guest/*`): `GuestDashboard`, `GuestApplications`, `GuestProfile`.
-  - Student (`/dashboard/student/*`): `StudentDashboard`, `StudentBootcamps`, `StudentSessions`, `StudentTasks`, `StudentProgress`, `StudentGroups`, `StudentResources`, `StudentNotifications`.
+  - Student (`/dashboard/student/*`): `StudentDashboard`, `StudentBootcamps`, `StudentBootcampDetail`, `StudentSessions`, `StudentTasks`, `StudentProgress`, `StudentGroups`, `StudentResources`, `StudentNotifications`.
   - Instructor (`/dashboard/instructor/*`): `InstructorDashboard`, `InstructorSessions`, `InstructorTasks`, `InstructorSubmissions`, `InstructorAttendance`, `InstructorGroups`, `InstructorResources`, `InstructorNotifications`.
-  - Admin (`/dashboard/admin/*`): `AdminDashboard`, `AdminDivisions`, `AdminBootcamps`, `AdminUsers`, `AdminEnrollments`, `AdminReports`, `AdminAuditLog`, `AdminNotifications`.
-- `src/tests/`: Vitest frontend unit tests (`navigation.test.ts`, `authSlice.test.ts`, `utils.test.ts`).
+  - Admin (`/dashboard/admin/*`): `AdminDashboard`, `AdminDivisions`, `AdminBootcamps`, `AdminBootcampDetail`, `AdminSessions`, `AdminUsers`, `AdminEnrollments`, `AdminInduction`, `AdminReports`, `AdminAuditLog`, `AdminNotifications`.
+- `src/tests/`: 6 Vitest frontend test suites (`authSlice.test.ts`, `induction.test.tsx`, `navigation.test.ts`, `scope.test.ts`, `uiShell.test.tsx`, `utils.test.ts`; 56 tests passing).
 
 ---
 
@@ -74,14 +77,14 @@ Consult the ratified ADR documents:
 
 ### Running Tests
 
-#### Backend Test Suite (120 tests)
+#### Backend Test Suite (24 test files; 183 tests baseline at `3127b74`)
 
 ```powershell
 Set-Location c:/web_dev_files/Bootcamp-management-system/backend
 npx vitest run
 ```
 
-#### Frontend Test Suite (18 tests)
+#### Frontend Test Suite (56 tests across 6 suites)
 
 ```powershell
 Set-Location c:/web_dev_files/Bootcamp-management-system/frontend
@@ -91,13 +94,13 @@ npx vitest run
 #### Frontend Typecheck (tsc)
 
 ```powershell
-npm run lint --prefix c:/_web_dev_files/CSEC-DEV/csec-astu-bms-project/frontend
+npm run lint --prefix c:/web_dev_files/Bootcamp-management-system/frontend
 ```
 
 #### Frontend Production Build
 
 ```powershell
-npm run build --prefix c:/_web_dev_files/CSEC-DEV/csec-astu-bms-project/frontend
+npm run build --prefix c:/web_dev_files/Bootcamp-management-system/frontend
 ```
 
 ### Running Development Servers
@@ -105,14 +108,14 @@ npm run build --prefix c:/_web_dev_files/CSEC-DEV/csec-astu-bms-project/frontend
 #### Backend (Port 5000)
 
 ```powershell
-cd c:/_web_dev_files/CSEC-DEV/csec-astu-bms-project/backend
+cd c:/web_dev_files/Bootcamp-management-system/backend
 npm run dev
 ```
 
 #### Frontend (Port 3000)
 
 ```powershell
-cd c:/_web_dev_files/CSEC-DEV/csec-astu-bms-project/frontend
+cd c:/web_dev_files/Bootcamp-management-system/frontend
 npm run dev
 ```
 
@@ -230,17 +233,37 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
       - [#9](https://github.com/Tnsae-M/Bootcamp-management-system/issues/9): `rejectionNote` persistence, `AdminSessions` cross-cohort approval queue, and tabbed `AdminBootcampDetail` interior.
       - [#10](https://github.com/Tnsae-M/Bootcamp-management-system/issues/10): `DIVISION_MEMBER` Prisma enum + offline SQL migration `20261205172230_add_division_member_role`, real Weighted Score + `AuditLog` + leaderboard `enrollmentId`/status retention, and `AdminInduction` + Bootcamp Detail Induction tab.
       - **Code Review Fix Pass:** Fixed `resource.controller.js` `next(error)` forwarding & `X-Active-Role` upload access, added `requiredRole` guards on `/dashboard/{instructor,student,guest}`, added Session overlap conflict warnings in `AdminSessions`/`AdminSessionList`, extracted shared `ApplicantActionCell` & `EnrollmentScreeningList`, removed nested bordered weight boxes on `GuestDashboard`/`StudentBootcampDetail`, and enforced `GLOSSARY.md` wording.
+17. **Documentation Alignment, Division Renaming & Responsive Design Research (2026-12-06):**
+    - Aligned `README.md` with Spec #1, ADRs 0004–0018, and `GLOSSARY.md` (`4e2183e`), and removed obsolete backend loop audit docs (`00e750c`).
+    - Updated division naming across `seed.js`, `LandingPage.tsx`, `AdminDivisions.tsx`, `POSTMAN_TEST_CASES.md`, `demo.credentials.md`, and docs (`Software Engineering` → `Development`, `Applied AI` → `Data Science`, `Cybersecurity & Defense` → `Cybersecurity`; see [`docs/division-names-research.md`](docs/division-names-research.md), `7d7f6e9`).
+    - Completed static primary-source responsive design audit of `frontend/` across laptop (`1024px–1440px`), mobile (`<640px`/`<768px`), and tablet (`640px–1023px`) viewports in [`docs/responsive-design-research.md`](docs/responsive-design-research.md).
 
 ---
 
 ## 7. What the Next Session Can Focus On
 
-1. **Apply DB Migration & End-to-End Interactive Verification (Priority #1):**
+1. **Apply DB Migration, Finalize In-Flight Backend Hardening & E2E Interactive Verification (Priority #1):**
+   - Review, run tests for, and commit current working-tree backend hardening (`backend/src/config/prisma.js`, `error.middleware.js`, `validate.middleware.js`, `.env.example`, `error.middleware.test.js`, `prisma.config.test.js`, `validate.middleware.test.js`).
    - Apply the offline `DIVISION_MEMBER` migration (`npx prisma migrate deploy` inside `backend/`) against live PostgreSQL and optionally re-run `npm run seed --prefix backend`.
    - Verify flows live across roles on `feat/spec-1-stabilization` (Guest apply $\rightarrow$ Admin one-click Admit $\rightarrow$ Student Bootcamp detail & PIN attendance $\rightarrow$ Instructor Session/PIN/Resource/Milestone $\rightarrow$ Division Admin Session approval & Induction override) and merge `feat/spec-1-stabilization` into `main` when ready.
-2. **Backend TypeScript Migration (ADR-0014):**
+2. **Frontend Responsive Design Remediation ([`docs/responsive-design-research.md`](docs/responsive-design-research.md)) — Focus on Laptop & Mobile, plus Tablet:**
+   - **P0 — Critical Breakages (Mobile, Tablet & `1024px` Laptop):**
+     - Replace `overflow-hidden` with `overflow-x-auto` (or migrate to `DataTable`) on the 4 clipped tables (`AdminUsers.tsx#L293`, `AdminAuditLog.tsx#L85`, `InstructorAttendance.tsx#L208`, `AdminSessionList.tsx#L378`), and add `<640px` stacked card fallbacks for `AdminUsers`, `InstructorAttendance`, and `AdminInductionPanel`.
+     - Fix `1024px–1279px` laptop 4-column compression (`StatGrid.tsx#L26`, `StudentProgress.tsx#L201`: use `sm:grid-cols-2 xl:grid-cols-4` or auto-collapse sidebar below `xl:`) where `w-64` sidebar + `md:px-6` leaves only `720px` content width at `1024px`.
+     - Constrain inline `<select>` filter controls across 11+ pages (`w-full sm:w-auto max-w-full min-w-0`) and add `min-w-0` to `<main>` in `DashboardLayout.tsx#L53`.
+   - **P1 — High-Impact Mobile & Short-Laptop Usability:**
+     - Add `flex-wrap` / `flex-col sm:flex-row` + `min-w-0` to non-wrapping rows (`LandingPage.tsx#L99-L118,L170`, `AdminBootcamps.tsx#L342,L754`, `AdminDashboard.tsx#L287`, `InstructorDashboard.tsx`, `StudentDashboard.tsx`, `InstructorSessions.tsx#L249,L283`), and fix `StudentProgress.tsx#L162` (`text-left sm:text-right`).
+     - Refactor `Modal.tsx#L68-L111` to `flex flex-col max-h-[90dvh] overflow-hidden` with `shrink-0` header/footer and `flex-1 overflow-y-auto` body for short `720px–768px` laptop viewports.
+     - Group signal columns in `AdminInductionPanel.tsx#L174-L299` below `xl:` (`1280px`) to remove horizontal table scroll on standard laptops.
+     - Upgrade mobile/tablet touch targets (`min-h-[44px] sm:min-h-0` on action buttons/navbar triggers) and prevent iOS Safari focus zoom (`text-base sm:text-sm` on `Input`/`Textarea`/`select`).
+   - **P2 — Tablet & Mobile Progressive Polish:**
+     - Evaluate `md:` (`768px–1023px`) `60px` icon-rail sidebar (`Sidebar.tsx#L138`), fix `StudentGroups.tsx#L233` (`sm:grid-cols-2 lg:grid-cols-3`), cap mobile drawer at `max-w-[85vw]` with Escape/focus trap, migrate `min-h-screen` to `min-h-dvh`, and tune mobile `Toaster` placement (`main.tsx#L17`).
+3. **Open [`docs/issues.md`](docs/issues.md) Session & Attendance PIN Fixes:**
+   - Hide sessions belonging to `COMPLETED` or `ARCHIVED` bootcamps (`docs/issues.md#L15`).
+   - Restrict Attendance PIN generation button access exclusively to active/underway sessions (`docs/issues.md#L16`).
+4. **Backend TypeScript Migration (ADR-0014):**
    - Migrate backend `src/**/*.js` → `.ts` and `tests/**/*.js` → `.ts`.
-3. **Deployment Preparation:**
+5. **Deployment Preparation:**
    - Dockerfile creation/review, production environment variable validation, and CI/CD check scripts.
 
 ---
