@@ -12,11 +12,14 @@ import { toast } from 'sonner';
 import { usersService } from '@/services/users.service';
 import { divisionsService } from '@/services/divisions.service';
 import { bootcampsService } from '@/services/bootcamps.service';
-import { useAppSelector } from '@/app/hooks';
+import { useAppDispatch, useAppSelector } from '@/app/hooks';
+import { fetchCurrentUser } from '@/features/auth/authSlice';
 import {
   getAdminDivisionIds,
   filterAdminBootcamps,
   canDivisionAdminManageAssignment,
+  getRequiredScopeType,
+  mergePendingRoleAssignment,
 } from '@/utils/scope';
 import { User, Division, Bootcamp, UserRoleAssignment, ScopeType } from '@/types';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -37,13 +40,8 @@ const AVAILABLE_ROLES = [
   'GUEST',
 ];
 
-const getRequiredScopeType = (role: string): ScopeType => {
-  if (role === 'DIVISION_ADMIN' || role === 'DIVISION_MEMBER') return 'DIVISION';
-  if (role === 'INSTRUCTOR' || role === 'STUDENT') return 'BOOTCAMP';
-  return 'GLOBAL';
-};
-
 export default function AdminUsers() {
+  const dispatch = useAppDispatch();
   const { user: currentUser, activeRole } = useAppSelector((state) => state.auth);
   const [users, setUsers] = useState<User[]>([]);
   const [divisions, setDivisions] = useState<Division[]>([]);
@@ -61,7 +59,7 @@ export default function AdminUsers() {
   const [roleModalOpen, setRoleModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [roleAssignments, setRoleAssignments] = useState<UserRoleAssignment[]>([]);
-  const [draftRole, setDraftRole] = useState<string>('INSTRUCTOR');
+  const [draftRole, setDraftRole] = useState<string>('');
   const [draftScopeId, setDraftScopeId] = useState<string>('');
   const [updatingRoles, setUpdatingRoles] = useState(false);
 
@@ -135,29 +133,31 @@ export default function AdminUsers() {
         }))
       );
     }
-    setDraftRole('INSTRUCTOR');
-    setDraftScopeId(managedBootcamps[0]?.id || '');
+    setDraftRole('');
+    setDraftScopeId('');
     setRoleModalOpen(true);
   };
 
   const handleAddAssignment = () => {
-    const scopeType = getRequiredScopeType(draftRole);
-    const scopeId = scopeType === 'GLOBAL' ? null : draftScopeId || null;
-
-    if ((scopeType === 'DIVISION' || scopeType === 'BOOTCAMP') && !scopeId) {
-      toast.error(`Please select a target ${scopeType.toLowerCase()} for ${draftRole.replace(/_/g, ' ')}`);
+    if (!draftRole) {
+      toast.error('Please select a role to add');
       return;
     }
 
-    const exists = roleAssignments.some(
-      (a) => a.role === draftRole && a.scopeType === scopeType && (a.scopeId || null) === scopeId
-    );
-    if (exists) {
+    const merged = mergePendingRoleAssignment(roleAssignments, draftRole, draftScopeId);
+    if (merged.error) {
+      toast.error(merged.error);
+      return;
+    }
+
+    if (!merged.added) {
       toast.error('This role and scope assignment is already listed');
       return;
     }
 
-    setRoleAssignments((prev) => [...prev, { role: draftRole, scopeType, scopeId }]);
+    setRoleAssignments(merged.assignments);
+    setDraftRole('');
+    setDraftScopeId('');
   };
 
   const handleRemoveAssignment = (index: number) => {
@@ -168,12 +168,20 @@ export default function AdminUsers() {
     e.preventDefault();
     if (!selectedUser) return;
 
-    if (roleAssignments.length === 0) {
+    const merged = mergePendingRoleAssignment(roleAssignments, draftRole, draftScopeId);
+    if (merged.error) {
+      toast.error(merged.error);
+      return;
+    }
+
+    const nextAssignments = merged.assignments;
+
+    if (nextAssignments.length === 0) {
       toast.error('A user must have at least one assigned role');
       return;
     }
 
-    const invalidScoped = roleAssignments.find(
+    const invalidScoped = nextAssignments.find(
       (a) => (a.scopeType === 'DIVISION' || a.scopeType === 'BOOTCAMP') && !a.scopeId
     );
     if (invalidScoped) {
@@ -185,10 +193,18 @@ export default function AdminUsers() {
 
     setUpdatingRoles(true);
     try {
-      await usersService.updateRoles(selectedUser.id, { roleAssignments });
+      const updatedUser = await usersService.updateRoles(selectedUser.id, {
+        roleAssignments: nextAssignments,
+      });
+      if (updatedUser?.id) {
+        setUsers((prev) => prev.map((u) => (u.id === updatedUser.id ? updatedUser : u)));
+      }
+      if (selectedUser.id === currentUser?.id) {
+        dispatch(fetchCurrentUser());
+      }
       toast.success(`Roles updated for ${selectedUser.fullName}`);
       setRoleModalOpen(false);
-      loadUsers();
+      await loadUsers();
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to update user roles');
     } finally {
@@ -439,6 +455,7 @@ export default function AdminUsers() {
                   }}
                   className="w-full rounded-md border border-[var(--input)] bg-[var(--background)] px-2.5 py-2 text-xs text-[var(--foreground)]"
                 >
+                  <option value="">Select role to add...</option>
                   {assignableRoles.map((r) => (
                     <option key={r} value={r}>
                       {r.replace(/_/g, ' ')}
@@ -447,7 +464,11 @@ export default function AdminUsers() {
                 </select>
               </FormField>
 
-              {getRequiredScopeType(draftRole) === 'DIVISION' ? (
+              {!draftRole ? (
+                <FormField label="Scope">
+                  <Input value="Select a role first" disabled className="text-xs h-8" />
+                </FormField>
+              ) : getRequiredScopeType(draftRole) === 'DIVISION' ? (
                 <FormField label="Target Division">
                   <select
                     value={draftScopeId}

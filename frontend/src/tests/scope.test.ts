@@ -20,6 +20,8 @@ import {
   filterActiveStudentEnrollments,
   filterOpenGuestBootcamps,
   buildTelegramUrl,
+  getRequiredScopeType,
+  mergePendingRoleAssignment,
 } from '../utils/scope';
 import {
   buildSessionProposalPayload,
@@ -589,5 +591,35 @@ describe('filterActiveStudentEnrollments & filterOpenGuestBootcamps (Issue 4.5)'
     expect(buildTelegramUrl('  @@charlie  ')).toBe('https://t.me/charlie');
     expect(buildTelegramUrl('')).toBeNull();
     expect(buildTelegramUrl(null)).toBeNull();
+  });
+
+  it('merges pending DIVISION_ADMIN selection when saving roles without clicking Add first', () => {
+    const existing = [{ role: 'GUEST', scopeType: 'GLOBAL', scopeId: null }];
+
+    expect(getRequiredScopeType('DIVISION_ADMIN')).toBe('DIVISION');
+    expect(getRequiredScopeType('INSTRUCTOR')).toBe('BOOTCAMP');
+    expect(getRequiredScopeType('SUPER_ADMIN')).toBe('GLOBAL');
+
+    const missingTarget = mergePendingRoleAssignment(existing, 'DIVISION_ADMIN', '');
+    expect(missingTarget.added).toBe(false);
+    expect(missingTarget.error).toMatch(/target division/i);
+    expect(missingTarget.assignments).toEqual(existing);
+
+    const merged = mergePendingRoleAssignment(existing, 'DIVISION_ADMIN', 'div-cyber');
+    expect(merged.error).toBeUndefined();
+    expect(merged.added).toBe(true);
+    expect(merged.assignments).toEqual([
+      { role: 'GUEST', scopeType: 'GLOBAL', scopeId: null },
+      { role: 'DIVISION_ADMIN', scopeType: 'DIVISION', scopeId: 'div-cyber' },
+    ]);
+
+    const duplicate = mergePendingRoleAssignment(merged.assignments, 'DIVISION_ADMIN', 'div-cyber');
+    expect(duplicate.added).toBe(false);
+    expect(duplicate.error).toBeUndefined();
+    expect(duplicate.assignments).toEqual(merged.assignments);
+
+    const noDraft = mergePendingRoleAssignment(existing, '', '');
+    expect(noDraft.added).toBe(false);
+    expect(noDraft.assignments).toEqual(existing);
   });
 });

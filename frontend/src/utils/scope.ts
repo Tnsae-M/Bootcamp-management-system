@@ -1,4 +1,4 @@
-import type { Bootcamp, Enrollment, User, UserRoleAssignment } from '@/types';
+import type { Bootcamp, Enrollment, ScopeType, User, UserRoleAssignment } from '@/types';
 
 /**
  * Filters a list of bootcamps to only those assigned to the instructor
@@ -176,6 +176,58 @@ export function filterActiveStudentEnrollments(enrollments: Enrollment[]): Enrol
  */
 export function filterOpenGuestBootcamps(bootcamps: Bootcamp[]): Bootcamp[] {
   return bootcamps.filter((bc) => String(bc.status || '').toUpperCase() === 'OPEN');
+}
+
+/**
+ * Returns the canonical ADR-0005 scope type required for a given role.
+ */
+export function getRequiredScopeType(role: string): ScopeType {
+  const upper = String(role || '').trim().toUpperCase();
+  if (upper === 'DIVISION_ADMIN' || upper === 'DIVISION_MEMBER') return 'DIVISION';
+  if (upper === 'INSTRUCTOR' || upper === 'STUDENT') return 'BOOTCAMP';
+  return 'GLOBAL';
+}
+
+/**
+ * Validates and merges a pending role builder selection into an assignment list.
+ * Returns `{ assignments, added }` on success, or `{ assignments, added: false, error }`.
+ */
+export function mergePendingRoleAssignment(
+  existing: UserRoleAssignment[],
+  draftRole: string,
+  draftScopeId: string
+): { assignments: UserRoleAssignment[]; added: boolean; error?: string } {
+  const role = String(draftRole || '').trim().toUpperCase();
+  if (!role) {
+    return { assignments: existing, added: false };
+  }
+
+  const scopeType = getRequiredScopeType(role);
+  const scopeId = scopeType === 'GLOBAL' ? null : String(draftScopeId || '').trim() || null;
+
+  if ((scopeType === 'DIVISION' || scopeType === 'BOOTCAMP') && !scopeId) {
+    return {
+      assignments: existing,
+      added: false,
+      error: `Please select a target ${scopeType.toLowerCase()} for ${role.replace(/_/g, ' ')}`,
+    };
+  }
+
+  const duplicate = existing.some(
+    (a) =>
+      String(a.role || '').toUpperCase() === role &&
+      String(a.scopeType || '').toUpperCase() === scopeType &&
+      (a.scopeId || null) === scopeId
+  );
+
+  if (duplicate) {
+    return { assignments: existing, added: false };
+  }
+
+  return {
+    assignments: [...existing, { role, scopeType, scopeId }],
+    added: true,
+  };
 }
 
 /**

@@ -62,7 +62,8 @@ const getHighestRole = (roles: string[] = []): string | null => {
 
 /**
  * Validates activeRole against user.roles and auto-promotes a stored GUEST
- * activeRole to STUDENT once STUDENT is present in user.roles.
+ * activeRole once a higher portal role (e.g. STUDENT, INSTRUCTOR, DIVISION_ADMIN,
+ * SUPER_ADMIN) is present in user.roles.
  */
 const resolveActiveRole = (currentActiveRole: string | null, roles: string[] = []): string | null => {
   const normalizedRoles = roles.map((r) => r.toUpperCase());
@@ -73,8 +74,11 @@ const resolveActiveRole = (currentActiveRole: string | null, roles: string[] = [
     return getHighestRole(normalizedRoles);
   }
 
-  if (current === 'GUEST' && normalizedRoles.includes('STUDENT')) {
-    return 'STUDENT';
+  if (current === 'GUEST') {
+    const highest = getHighestRole(normalizedRoles);
+    if (highest && highest !== 'GUEST') {
+      return highest;
+    }
   }
 
   return current;

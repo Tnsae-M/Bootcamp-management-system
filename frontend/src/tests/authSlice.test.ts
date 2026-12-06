@@ -169,6 +169,59 @@ describe('Auth Redux Slice', () => {
     expect(store.getState().auth.activeRole).toBe('STUDENT');
   });
 
+  it('auto-promotes stored GUEST activeRole to DIVISION_ADMIN or INSTRUCTOR on session refresh and login', async () => {
+    const divAdminUser = {
+      id: 'u-g-div',
+      fullName: 'Promoted Div Admin',
+      email: 'div.promoted@csec.astu.edu.et',
+      isEmailVerified: true,
+      roles: ['GUEST', 'DIVISION_ADMIN'],
+    };
+    vi.spyOn(authService, 'getSession').mockResolvedValue({
+      authenticated: true,
+      accessToken: 'refreshed-div-token',
+      user: divAdminUser,
+    });
+
+    const refreshStore = configureStore({
+      reducer: { auth: authReducer },
+      preloadedState: {
+        auth: {
+          ...initialTestState,
+          activeRole: 'GUEST',
+        },
+      },
+    });
+
+    await refreshStore.dispatch(fetchCurrentUser());
+    expect(refreshStore.getState().auth.activeRole).toBe('DIVISION_ADMIN');
+
+    const instructorUser = {
+      id: 'u-g-inst',
+      fullName: 'Promoted Instructor',
+      email: 'inst.promoted@csec.astu.edu.et',
+      isEmailVerified: true,
+      roles: ['GUEST', 'INSTRUCTOR'],
+    };
+    vi.spyOn(authService, 'login').mockResolvedValue({
+      user: instructorUser,
+      tokens: { accessToken: 'login-inst-token' },
+    });
+
+    const loginStore = configureStore({
+      reducer: { auth: authReducer },
+      preloadedState: {
+        auth: {
+          ...initialTestState,
+          activeRole: 'GUEST',
+        },
+      },
+    });
+
+    await loginStore.dispatch(login({ email: 'inst.promoted@csec.astu.edu.et', password: 'secret' }));
+    expect(loginStore.getState().auth.activeRole).toBe('INSTRUCTOR');
+  });
+
   it('validates stored activeRole against user.roles (resets invalid role, preserves valid non-GUEST role)', async () => {
     const guestOnlyUser = {
       id: 'u-g4',
