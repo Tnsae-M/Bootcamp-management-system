@@ -84,6 +84,27 @@ const resolveActiveRole = (currentActiveRole: string | null, roles: string[] = [
   return current;
 };
 
+const deriveUserRoles = (user: any): string[] => {
+  if (Array.isArray(user?.roles) && user.roles.length > 0) {
+    return user.roles;
+  }
+  if (Array.isArray(user?.roleAssignments) && user.roleAssignments.length > 0) {
+    return Array.from(
+      new Set(
+        user.roleAssignments
+          .map((a: any) => a?.role)
+          .filter((r: unknown): r is string => typeof r === 'string' && r.length > 0)
+      )
+    );
+  }
+  return [];
+};
+
+const normalizeUserWithRoles = (user: any): User => {
+  const roles = deriveUserRoles(user);
+  return roles.length > 0 ? { ...user, roles } : user;
+};
+
 const syncActiveRole = (state: AuthState, roles: string[] = []): void => {
   const resolved = resolveActiveRole(state.activeRole, roles);
   state.activeRole = resolved;
@@ -196,11 +217,12 @@ const authSlice = createSlice({
         const user = payload.user || payload.data?.user;
 
         if (accessToken && user) {
+          const normalizedUser = normalizeUserWithRoles(user);
           state.isAuthenticated = true;
-          state.user = user;
+          state.user = normalizedUser;
           state.token = accessToken;
           setAccessToken(accessToken);
-          syncActiveRole(state, user.roles);
+          syncActiveRole(state, normalizedUser.roles);
         }
       })
       .addCase(login.rejected, (state, action) => {
@@ -219,11 +241,12 @@ const authSlice = createSlice({
         const user = payload.user || payload.data?.user;
 
         if (accessToken && user) {
+          const normalizedUser = normalizeUserWithRoles(user);
           state.isAuthenticated = true;
-          state.user = user;
+          state.user = normalizedUser;
           state.token = accessToken;
           setAccessToken(accessToken);
-          syncActiveRole(state, user.roles);
+          syncActiveRole(state, normalizedUser.roles);
         }
       })
       .addCase(register.rejected, (state, action) => {
@@ -238,10 +261,11 @@ const authSlice = createSlice({
         state.isInitializing = false;
         const { user, accessToken } = action.payload || {};
         if (user) {
-          state.user = user;
+          const normalizedUser = normalizeUserWithRoles(user);
+          state.user = normalizedUser;
           state.token = accessToken || state.token;
           state.isAuthenticated = true;
-          syncActiveRole(state, user.roles);
+          syncActiveRole(state, normalizedUser.roles);
         } else {
           state.isAuthenticated = false;
           state.user = null;

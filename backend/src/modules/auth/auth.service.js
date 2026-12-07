@@ -123,7 +123,7 @@ export const registerGuest = async (input, deps = {}) => {
   const { passwordHash: _, passwordResetToken: __, ...sanitized } = newUser;
 
   return {
-    user: sanitized,
+    user: { ...sanitized, roles },
     tokens: { accessToken, refreshToken },
   };
 };

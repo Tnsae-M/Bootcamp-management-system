@@ -6,6 +6,7 @@ import authReducer, {
   setToken,
   fetchCurrentUser,
   login,
+  register,
   updateProfile,
 } from '../features/auth/authSlice';
 import { authService } from '../services/auth.service';
@@ -297,6 +298,29 @@ describe('Auth Redux Slice', () => {
 
     store.dispatch(setActiveRole('GUEST'));
     expect(store.getState().auth.activeRole).toBe('GUEST');
+  });
+
+  it('sets activeRole to GUEST on register even if roles array is omitted and only roleAssignments is returned', async () => {
+    const registeredUser: any = {
+      id: 'u-reg-1',
+      fullName: 'New Guest',
+      email: 'newguest@astu.edu.et',
+      isEmailVerified: false,
+      roleAssignments: [{ role: 'GUEST', scopeType: 'GLOBAL', scopeId: null }],
+    };
+    vi.spyOn(authService, 'register').mockResolvedValue({
+      user: registeredUser,
+      tokens: { accessToken: 'reg-access-token' },
+    } as any);
+
+    const store = configureStore({ reducer: { auth: authReducer } });
+    await store.dispatch(
+      register({ fullName: 'New Guest', email: 'newguest@astu.edu.et', password: 'Password123!' })
+    );
+
+    expect(store.getState().auth.isAuthenticated).toBe(true);
+    expect(store.getState().auth.activeRole).toBe('GUEST');
+    expect(store.getState().auth.user?.roles).toEqual(['GUEST']);
   });
 });
 

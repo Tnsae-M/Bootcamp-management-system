@@ -26,6 +26,7 @@ describe("auth.service - registerGuest", () => {
     expect(result.user.roleAssignments).toEqual([
       { role: "GUEST", scopeType: "GLOBAL", scopeId: null }
     ]);
+    expect(result.user.roles).toEqual(["GUEST"]);
 
     // Tokens must be returned
     expect(result.tokens).toBeDefined();
