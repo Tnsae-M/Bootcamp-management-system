@@ -13,7 +13,11 @@ import { toast } from 'sonner';
 import { attendanceService } from '@/services/attendance.service';
 import { feedbackService } from '@/services/index';
 import { Session, AttendanceRecord } from '@/types';
-import { formatSessionDate, formatSessionTimeRange } from '@/utils/sessionForm';
+import {
+  formatSessionDate,
+  formatSessionTimeRange,
+  canOpenAttendancePin,
+} from '@/utils/sessionForm';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -58,7 +62,7 @@ export function StudentSessionSchedule({
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
 
   const checkInSessions = React.useMemo(
-    () => sessions.filter((s) => s.status?.toUpperCase() === 'APPROVED'),
+    () => sessions.filter((s) => canOpenAttendancePin(s)),
     [sessions]
   );
 
@@ -249,7 +253,7 @@ export function StudentSessionSchedule({
               const record = attendanceRecords.find((r) => r.sessionId === sess.id);
               const statusUpper = sess.status?.toUpperCase();
               const isCompleted = statusUpper === 'COMPLETED';
-              const isApproved = statusUpper === 'APPROVED';
+              const isCheckInOpen = canOpenAttendancePin(sess);
               const timeRange = formatSessionTimeRange(sess.startTime, sess.endTime);
 
               return (
@@ -295,7 +299,7 @@ export function StudentSessionSchedule({
                     </div>
 
                     <div className="flex items-center gap-2 self-start sm:self-center">
-                      {isApproved && !record && (
+                      {isCheckInOpen && !record && (
                         <Button
                           size="sm"
                           className="text-xs h-8"

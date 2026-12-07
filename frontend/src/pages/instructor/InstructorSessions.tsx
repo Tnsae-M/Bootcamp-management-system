@@ -18,6 +18,8 @@ import {
   formatSessionTimeRange,
   sanitizeApiErrorMessage,
   getSessionPinState,
+  getSessionTimeWindow,
+  canOpenAttendancePin,
 } from '@/utils/sessionForm';
 import { sessionsService } from '@/services/sessions.service';
 import { attendanceService } from '@/services/attendance.service';
@@ -239,6 +241,8 @@ export default function InstructorSessions() {
         <div className="space-y-3">
           {visibleSessions.map((sess) => {
             const isApproved = String(sess.status).toUpperCase() === 'APPROVED';
+            const timeWindow = getSessionTimeWindow(sess);
+            const pinAllowed = canOpenAttendancePin(sess);
             const pinState = getSessionPinState(sess.attendanceCode);
             const timeRange = formatSessionTimeRange(sess.startTime, sess.endTime);
 
@@ -279,7 +283,11 @@ export default function InstructorSessions() {
 
                   {isApproved && (
                     <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
-                      {pinState.status === 'ACTIVE' ? (
+                      {!pinAllowed ? (
+                        <Badge variant={timeWindow === 'UPCOMING' ? 'info' : 'outline'}>
+                          {timeWindow === 'UPCOMING' ? 'Upcoming' : 'Ended'}
+                        </Badge>
+                      ) : pinState.status === 'ACTIVE' ? (
                         <div className="flex items-center gap-2 rounded-lg border border-[var(--primary)]/30 bg-[var(--accent)] px-3 py-1.5 text-xs">
                           <span className="font-semibold text-[var(--foreground)]">
                             PIN:{' '}

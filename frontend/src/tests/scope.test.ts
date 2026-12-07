@@ -29,6 +29,8 @@ import {
   formatSessionTimeRange,
   sanitizeApiErrorMessage,
   getSessionPinState,
+  getSessionTimeWindow,
+  canOpenAttendancePin,
   findOverlappingSessions,
 } from '../utils/sessionForm';
 import type { Bootcamp, Enrollment, Session, User } from '../types';
@@ -279,6 +281,49 @@ describe('sessionForm helpers', () => {
     const conflicts = findOverlappingSessions(targetPending, allSessions);
     expect(conflicts.map((c) => c.id)).toEqual(['s-approved-overlap', 's-pending-overlap']);
     expect(findOverlappingSessions({ ...targetPending, startTime: undefined }, allSessions)).toEqual([]);
+  });
+
+  it('classifies session time windows and restricts PIN access exclusively to live APPROVED sessions', () => {
+    const now = new Date('2026-12-12T14:30:00.000Z').getTime();
+
+    const upcoming: Session = {
+      id: 's-upcoming',
+      bootcampId: 'bc-1',
+      title: 'Upcoming',
+      status: 'APPROVED',
+      startTime: '2026-12-12T15:00:00.000Z',
+      endTime: '2026-12-12T16:00:00.000Z',
+    };
+    const liveApproved: Session = {
+      id: 's-live',
+      bootcampId: 'bc-1',
+      title: 'Live',
+      status: 'APPROVED',
+      startTime: '2026-12-12T14:00:00.000Z',
+      endTime: '2026-12-12T15:30:00.000Z',
+    };
+    const livePending: Session = {
+      ...liveApproved,
+      id: 's-pending-live',
+      status: 'PENDING',
+    };
+    const ended: Session = {
+      id: 's-ended',
+      bootcampId: 'bc-1',
+      title: 'Ended',
+      status: 'APPROVED',
+      startTime: '2026-12-12T12:00:00.000Z',
+      endTime: '2026-12-12T13:30:00.000Z',
+    };
+
+    expect(getSessionTimeWindow(upcoming, now)).toBe('UPCOMING');
+    expect(getSessionTimeWindow(liveApproved, now)).toBe('LIVE');
+    expect(getSessionTimeWindow(ended, now)).toBe('ENDED');
+
+    expect(canOpenAttendancePin(upcoming, now)).toBe(false);
+    expect(canOpenAttendancePin(ended, now)).toBe(false);
+    expect(canOpenAttendancePin(livePending, now)).toBe(false);
+    expect(canOpenAttendancePin(liveApproved, now)).toBe(true);
   });
 });
 

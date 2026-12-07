@@ -214,6 +214,62 @@ describe("attendance.service - openWindow", () => {
     expect(result.windowMinutes).toBe(15);
     expect(result.expiresAt).toBeInstanceOf(Date);
   });
+
+  test("rejects opening attendance PIN before session startTime (422)", async () => {
+    const now = Date.now();
+    mockSession.findUnique.mockResolvedValue({
+      id: "sess-upcoming",
+      status: "APPROVED",
+      startTime: new Date(now + 60 * 60 * 1000),
+      endTime: new Date(now + 2 * 60 * 60 * 1000),
+    });
+
+    await expect(openWindow("sess-upcoming", "inst-1", 15)).rejects.toMatchObject({
+      statusCode: 422,
+      message: expect.stringMatching(/before the session starts/i),
+    });
+    expect(mockAttendanceCode.upsert).not.toHaveBeenCalled();
+  });
+
+  test("rejects opening attendance PIN after session endTime (422)", async () => {
+    const now = Date.now();
+    mockSession.findUnique.mockResolvedValue({
+      id: "sess-ended",
+      status: "APPROVED",
+      startTime: new Date(now - 2 * 60 * 60 * 1000),
+      endTime: new Date(now - 60 * 60 * 1000),
+    });
+
+    await expect(openWindow("sess-ended", "inst-1", 15)).rejects.toMatchObject({
+      statusCode: 422,
+      message: expect.stringMatching(/after the session has ended/i),
+    });
+    expect(mockAttendanceCode.upsert).not.toHaveBeenCalled();
+  });
+
+  test("submitCode rejects check-in before session startTime even if an active code exists (422)", async () => {
+    const now = Date.now();
+    prisma.attendanceCode.findUnique = vi.fn().mockResolvedValue({
+      id: "ac-early",
+      sessionId: "sess-upcoming",
+      code: "EARLY1",
+      windowMinutes: 30,
+      openedAt: new Date(now - 60 * 1000),
+      expiresAt: new Date(now + 30 * 60 * 1000),
+      session: {
+        id: "sess-upcoming",
+        status: "APPROVED",
+        startTime: new Date(now + 30 * 60 * 1000),
+        endTime: new Date(now + 90 * 60 * 1000),
+      },
+    });
+    mockAttendanceRecord.findUnique.mockResolvedValue(null);
+
+    await expect(submitCode("sess-upcoming", "u-1", "EARLY1")).rejects.toMatchObject({
+      statusCode: 422,
+      message: expect.stringMatching(/before the session starts/i),
+    });
+  });
 });
 
 describe("attendance.controller - overrideAttendance", () => {

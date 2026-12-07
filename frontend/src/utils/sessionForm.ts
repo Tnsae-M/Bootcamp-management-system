@@ -161,6 +161,36 @@ export function getSessionPinState(
   };
 }
 
+export type SessionTimeWindow = 'UPCOMING' | 'LIVE' | 'ENDED';
+
+/** Classifies a session into UPCOMING, LIVE, or ENDED relative to nowMs. */
+export function getSessionTimeWindow(
+  session: Pick<Session, 'startTime' | 'endTime'>,
+  nowMs: number = Date.now()
+): SessionTimeWindow {
+  const startMs = session.startTime ? new Date(session.startTime).getTime() : NaN;
+  const endMs = session.endTime ? new Date(session.endTime).getTime() : NaN;
+
+  if (!Number.isNaN(startMs) && nowMs < startMs) {
+    return 'UPCOMING';
+  }
+  if (!Number.isNaN(endMs) && nowMs > endMs) {
+    return 'ENDED';
+  }
+  return 'LIVE';
+}
+
+/** True only when a session is APPROVED and currently underway (startTime <= now <= endTime). */
+export function canOpenAttendancePin(
+  session: Pick<Session, 'status' | 'startTime' | 'endTime'>,
+  nowMs: number = Date.now()
+): boolean {
+  if (String(session.status || '').toUpperCase() !== 'APPROVED') {
+    return false;
+  }
+  return getSessionTimeWindow(session, nowMs) === 'LIVE';
+}
+
 const OVERLAP_ELIGIBLE_STATUSES = new Set(['APPROVED', 'PENDING']);
 
 /**

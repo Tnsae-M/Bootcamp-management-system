@@ -105,6 +105,20 @@ export const openWindow = async (sessionId, instructorId, windowMinutes = 30) =>
     throw buildError("Attendance PIN can only be opened for approved sessions", 422);
   }
 
+  const now = Date.now();
+  if (session.startTime) {
+    const startMs = new Date(session.startTime).getTime();
+    if (!Number.isNaN(startMs) && now < startMs) {
+      throw buildError("Attendance PIN cannot be opened before the session starts", 422);
+    }
+  }
+  if (session.endTime) {
+    const endMs = new Date(session.endTime).getTime();
+    if (!Number.isNaN(endMs) && now > endMs) {
+      throw buildError("Attendance PIN cannot be opened after the session has ended", 422);
+    }
+  }
+
   // Generate 5-character alphanumeric code
   const code = crypto.randomBytes(4).toString("hex").toUpperCase().slice(0, 5);
   const openedAt = new Date();
@@ -141,7 +155,19 @@ export const submitCode = async (sessionId, userId, code) => {
 
   const activeCode = await prisma.attendanceCode.findUnique({
     where: { sessionId },
+    include: {
+      session: {
+        select: { id: true, status: true, startTime: true, endTime: true },
+      },
+    },
   });
+
+  if (activeCode?.session?.startTime) {
+    const startMs = new Date(activeCode.session.startTime).getTime();
+    if (!Number.isNaN(startMs) && Date.now() < startMs) {
+      throw buildError("Attendance cannot be submitted before the session starts", 422);
+    }
+  }
 
   const existingRecord = await prisma.attendanceRecord.findUnique({
     where: {

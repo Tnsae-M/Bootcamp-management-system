@@ -22,6 +22,7 @@ import { submissionsService } from '@/services/submissions.service';
 import { groupsService } from '@/services/groups.service';
 import { bootcampsService } from '@/services/bootcamps.service';
 import { Session, Task, Submission, Bootcamp } from '@/types';
+import { canOpenAttendancePin } from '@/utils/sessionForm';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatGrid, StatItem } from '@/components/common/StatGrid';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -169,15 +170,17 @@ export default function InstructorDashboard() {
 
                       <div className="flex items-center gap-2">
                         <StatusBadge status={sess.status} />
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 text-xs px-2"
-                          onClick={() => navigate('/dashboard/instructor/sessions')}
-                        >
-                          <KeyRound className="mr-1 h-3 w-3" />
-                          PIN
-                        </Button>
+                        {canOpenAttendancePin(sess) && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 text-xs px-2"
+                            onClick={() => navigate('/dashboard/instructor/sessions')}
+                          >
+                            <KeyRound className="mr-1 h-3 w-3" />
+                            PIN
+                          </Button>
+                        )}
                       </div>
                     </div>
                   ))}
