@@ -11,6 +11,7 @@ import {
   resolveAdminDivisionScope,
   isUserInDivisionScope,
 } from "../../utils/scopeVisibility.js";
+import { logActivity } from "../audit/activity.service.js";
 
 const REFRESH_COOKIE_OPTIONS = {
   httpOnly: true,
@@ -52,6 +53,16 @@ export const register = async (req, res, next) => {
 
     if (result?.tokens?.refreshToken) {
       res.cookie("refreshToken", result.tokens.refreshToken, REFRESH_COOKIE_OPTIONS);
+    }
+
+    if (result?.user?.id) {
+      await logActivity({
+        actorId: result.user.id,
+        action: "USER_REGISTERED",
+        targetType: "USER",
+        targetId: result.user.id,
+        metadata: { email: result.user.email, fullName: result.user.fullName },
+      });
     }
 
     return res.status(201).json({

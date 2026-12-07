@@ -15,14 +15,23 @@ import { Input } from '@/components/ui/input';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 
-export default function AdminAuditLog() {
-  const [activities, setActivities] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+export interface AdminAuditLogProps {
+  initialActivities?: any[];
+}
+
+export default function AdminAuditLog({ initialActivities }: AdminAuditLogProps = {}) {
+  const [activities, setActivities] = useState<any[]>(initialActivities ?? []);
+  const [loading, setLoading] = useState(initialActivities === undefined);
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
+    if (initialActivities !== undefined) {
+      setActivities(initialActivities);
+      setLoading(false);
+      return;
+    }
     loadAuditTrail();
-  }, []);
+  }, [initialActivities]);
 
   const loadAuditTrail = async () => {
     setLoading(true);
@@ -39,7 +48,9 @@ export default function AdminAuditLog() {
   const filtered = activities.filter((act) => {
     const term = searchQuery.toLowerCase();
     const actionMatch = (act.action || act.description || '').toLowerCase().includes(term);
-    const userMatch = (act.user?.fullName || act.userId || '').toLowerCase().includes(term);
+    const userMatch = (act.actor?.fullName || act.user?.fullName || act.actorId || act.userId || '')
+      .toLowerCase()
+      .includes(term);
     return actionMatch || userMatch;
   });
 
@@ -102,10 +113,10 @@ export default function AdminAuditLog() {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-[var(--foreground)]">
-                    {act.user?.fullName || act.userId || 'System Automation'}
+                    {act.actor?.fullName || act.user?.fullName || act.actorId || act.userId || 'System Automation'}
                   </td>
                   <td className="px-4 py-3 text-[var(--muted-foreground)] font-mono text-[11px] max-w-xs truncate">
-                    {act.details ? JSON.stringify(act.details) : '—'}
+                    {act.metadata || act.details ? JSON.stringify(act.metadata ?? act.details) : '—'}
                   </td>
                   <td className="px-4 py-3 text-right text-[var(--muted-foreground)] whitespace-nowrap">
                     {act.createdAt ? new Date(act.createdAt).toLocaleString() : 'Recent'}

@@ -2,9 +2,11 @@ import prisma from "../../config/prisma.js";
 
 export const logActivity = async (data) => {
   try {
+    const actorId = data?.actorId || data?.userId || data?.user;
+    if (!actorId || typeof prisma?.auditLog?.create !== "function") return null;
     return await prisma.auditLog.create({
       data: {
-        actorId: data.actorId || data.userId || data.user,
+        actorId,
         action: data.action || data.type || "ACTIVITY",
         targetType: data.targetType || "SYSTEM",
         targetId: data.targetId || "none",

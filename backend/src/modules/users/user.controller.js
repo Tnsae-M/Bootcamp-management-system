@@ -1,4 +1,5 @@
 import * as userService from "./user.service.js";
+import { logActivity } from "../audit/activity.service.js";
 
 const VALID_ROLES = [
   "SUPER_ADMIN",
@@ -138,6 +139,14 @@ export const createUser = async (req, res, next) => {
       },
     });
 
+    await logActivity({
+      actorId: req.user?.id || req.user?.userId,
+      action: "USER_CREATED",
+      targetType: "USER",
+      targetId: user?.id || "unknown",
+      metadata: { email: user?.email, roles: user?.roles },
+    });
+
     res.status(201).json({
       success: true,
       message: "User created successfully",
@@ -239,6 +248,17 @@ export const updateUser = async (req, res, next) => {
       actor: {
         user: req.user,
         activeRole: req.headers?.["x-active-role"],
+      },
+    });
+
+    await logActivity({
+      actorId: req.user?.id || req.user?.userId,
+      action: "USER_UPDATED",
+      targetType: "USER",
+      targetId: user?.id || req.params.id,
+      metadata: {
+        roles: user?.roles,
+        roleAssignments: updateData.roleAssignments,
       },
     });
 

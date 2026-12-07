@@ -522,7 +522,7 @@ export default function AdminDashboard() {
                           {act.action || act.description || 'System Event'}
                         </p>
                         <p className="text-[11px] text-[var(--muted-foreground)]">
-                          User: {act.user?.fullName || act.userId || 'System'}
+                          User: {act.actor?.fullName || act.user?.fullName || act.actorId || act.userId || 'System'}
                         </p>
                       </div>
                       <span className="text-[11px] text-[var(--muted-foreground)]">

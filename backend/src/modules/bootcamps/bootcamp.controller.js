@@ -1,4 +1,5 @@
 import * as bootcampService from "./bootcamp.service.js";
+import { logActivity } from "../audit/activity.service.js";
 
 export const createBootcamp = async (req, res, next) => {
   try {
@@ -11,6 +12,13 @@ export const createBootcamp = async (req, res, next) => {
       endDate,
       adminId
     );
+    await logActivity({
+      actorId: adminId,
+      action: "BOOTCAMP_CREATED",
+      targetType: "BOOTCAMP",
+      targetId: bootcamp?.id || "unknown",
+      metadata: { title: bootcamp?.title, divisionId: bootcamp?.divisionId },
+    });
     return res.status(201).json({
       success: true,
       message: "Bootcamp created successfully",
@@ -63,6 +71,13 @@ export const getBootcampById = async (req, res, next) => {
 export const updateBootcamp = async (req, res, next) => {
   try {
     const updated = await bootcampService.updateBootcamp(req.params.id, req.body);
+    await logActivity({
+      actorId: req.user?.id || req.user?.userId,
+      action: "BOOTCAMP_UPDATED",
+      targetType: "BOOTCAMP",
+      targetId: req.params.id,
+      metadata: { title: updated?.title },
+    });
     return res.status(200).json({
       success: true,
       message: "Bootcamp updated successfully",
@@ -76,6 +91,12 @@ export const updateBootcamp = async (req, res, next) => {
 export const deleteBootcamp = async (req, res, next) => {
   try {
     const result = await bootcampService.deleteBootcamp(req.params.id);
+    await logActivity({
+      actorId: req.user?.id || req.user?.userId,
+      action: result.deleted ? "BOOTCAMP_DELETED" : "BOOTCAMP_ARCHIVED",
+      targetType: "BOOTCAMP",
+      targetId: req.params.id,
+    });
     return res.status(200).json({
       success: true,
       message: result.deleted ? "Bootcamp deleted successfully" : "Bootcamp archived successfully",
@@ -90,6 +111,13 @@ export const updateStatus = async (req, res, next) => {
   try {
     const { status } = req.body;
     const updated = await bootcampService.updateBootcampStatus(req.params.id, status);
+    await logActivity({
+      actorId: req.user?.id || req.user?.userId,
+      action: "BOOTCAMP_STATUS_CHANGED",
+      targetType: "BOOTCAMP",
+      targetId: req.params.id,
+      metadata: { status },
+    });
     return res.status(200).json({
       success: true,
       message: `Bootcamp transitioned to ${status}`,
@@ -159,6 +187,13 @@ export const screenApplicant = async (req, res, next) => {
       reason,
       { bootcampId: req.params.id }
     );
+    await logActivity({
+      actorId: adminId,
+      action: "APPLICANT_SCREENED",
+      targetType: "ENROLLMENT",
+      targetId: enrollmentId || "unknown",
+      metadata: { bootcampId: req.params.id, decision, ...(reason ? { reason } : {}) },
+    });
     return res.status(200).json({
       success: true,
       message: `Applicant screening complete: ${decision}`,

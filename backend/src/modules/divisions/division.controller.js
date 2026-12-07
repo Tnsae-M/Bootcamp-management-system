@@ -1,4 +1,5 @@
 import * as divisionService from "./division.service.js";
+import { logActivity } from "../audit/activity.service.js";
 
 export const createDivision = async (req, res, next) => {
   try {
@@ -7,6 +8,13 @@ export const createDivision = async (req, res, next) => {
       createdBy: req.user.userId,
     };
     const division = await divisionService.createDivision(divisionPayload);
+    await logActivity({
+      actorId: req.user?.id || req.user?.userId,
+      action: "DIVISION_CREATED",
+      targetType: "DIVISION",
+      targetId: division?.id || "unknown",
+      metadata: { name: division?.name },
+    });
     return res.status(201).json({
       success: true,
       message: "Division created successfully",
@@ -49,6 +57,13 @@ export const updateDivision = async (req, res, next) => {
       req.params.id,
       req.body,
     );
+    await logActivity({
+      actorId: req.user?.id || req.user?.userId,
+      action: "DIVISION_UPDATED",
+      targetType: "DIVISION",
+      targetId: req.params.id,
+      metadata: { name: division?.name },
+    });
     return res.status(200).json({
       success: true,
       message: "Division updated successfully",
@@ -62,6 +77,12 @@ export const updateDivision = async (req, res, next) => {
 export const deleteDivision = async (req, res, next) => {
   try {
     const result = await divisionService.deleteDivision(req.params.id);
+    await logActivity({
+      actorId: req.user?.id || req.user?.userId,
+      action: "DIVISION_DELETED",
+      targetType: "DIVISION",
+      targetId: req.params.id,
+    });
     return res.status(200).json({
       success: true,
       message: "Division deleted successfully",

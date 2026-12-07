@@ -11,6 +11,7 @@ import { PageHeader } from '../components/common/PageHeader';
 import { Sidebar } from '../components/layout/Sidebar';
 import { Navbar } from '../components/layout/Navbar';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
+import AdminAuditLog from '../pages/admin/AdminAuditLog';
 
 function createTestStore(activeRole = 'STUDENT') {
   return configureStore({
@@ -131,5 +132,31 @@ describe('Navbar & DashboardLayout Shell Seam', () => {
 
     expect(html).toContain('pt-[88px]');
     expect(html).toContain('md:pt-24');
+  });
+});
+
+describe('AdminAuditLog Rendering Seam (P0 #4)', () => {
+  it('renders actor.fullName and metadata fields returned by /api/audit', () => {
+    const html = renderToStaticMarkup(
+      <AdminAuditLog
+        initialActivities={[
+          {
+            id: 'log-1',
+            actorId: 'u-super',
+            action: 'USER_UPDATED',
+            targetType: 'USER',
+            targetId: 'u-target',
+            actor: { id: 'u-super', fullName: 'Tinsae Melkamu', email: 'tinsae@csec.astu.edu.et' },
+            metadata: { targetUserId: 'u-target', roles: ['INSTRUCTOR'] },
+            createdAt: '2026-12-07T10:00:00.000Z',
+          },
+        ]}
+      />
+    );
+
+    expect(html).toContain('USER_UPDATED');
+    expect(html).toContain('Tinsae Melkamu');
+    expect(html).toContain('u-target');
+    expect(html).not.toContain('System Automation');
   });
 });
