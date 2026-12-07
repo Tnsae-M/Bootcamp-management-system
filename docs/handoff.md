@@ -242,6 +242,11 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
     - Fixed `AdminUsers.tsx` & `utils/scope.ts` (`getRequiredScopeType`, `mergePendingRoleAssignment`) so selecting a role/target in the *Assign Scoped Roles* builder and clicking **Save Roles** automatically merges the pending assignment instead of silently submitting unchanged roles, updates `users` state immediately, and refreshes `fetchCurrentUser()` on self-edits.
     - Updated `authSlice.ts` (`resolveActiveRole`) so a stored `GUEST` `activeRole` auto-promotes to `DIVISION_ADMIN`, `INSTRUCTOR`, `SUPER_ADMIN`, or `STUDENT` on login or session refresh.
     - Added unit tests in `scope.test.ts` and `authSlice.test.ts` (`vitest run`: 58/58 passing; `tsc --noEmit`: 0 errors).
+19. **P0 E2E Bug Fixes (`6b34b0c`–`12b7441`, 2026-12-07):**
+    - **Registration Role & Redirect Loop (`6b34b0c`):** Returned `roles` from `registerGuest` in `auth.service.js` and derived fallback `roles` from `roleAssignments` in `authSlice.ts` so newly registered `GUEST` users land cleanly on `/dashboard/guest`.
+    - **Attendance PIN & Check-in Time Window (`b8534d7`):** Enforced `startTime <= now <= endTime` in `attendance.service.js` (`openWindow`, `submitCode`) and gated PIN controls in `sessionForm.ts`, `InstructorSessions.tsx`, `InstructorDashboard.tsx`, and `StudentSessionSchedule.tsx` strictly to live `APPROVED` sessions.
+    - **Instructor Groups Student Roster & Edit (`b4f11ff`):** Permitted bootcamp-scoped `INSTRUCTOR` access to `GET /api/enrollments/bootcamp/:id`, added `PUT /api/groups/:id`, fixed `assignLeaderAction` (`currentMembers`), prevented staff group creation from adding the instructor as leader, and added student assignment + group edit UI in `InstructorGroups.tsx`.
+    - **Audit Logging & UI Alignment (`12b7441`):** Wired `logActivity` across `auth`, `users`, `divisions`, `bootcamps`, and `sessions` controllers, and updated `AdminAuditLog.tsx` / `AdminDashboard.tsx` to read `actor` and `metadata` (`205/205` backend tests across 25 files, `61/61` frontend tests across 6 files, `tsc --noEmit` 0 errors, `vite build` passing).
 
 ---
 
@@ -262,12 +267,18 @@ The database is seeded (`npm run seed --prefix backend`) with realistic datasets
      - Upgrade mobile/tablet touch targets (`min-h-[44px] sm:min-h-0` on action buttons/navbar triggers) and prevent iOS Safari focus zoom (`text-base sm:text-sm` on `Input`/`Textarea`/`select`).
    - **P2 — Tablet & Mobile Progressive Polish:**
      - Evaluate `md:` (`768px–1023px`) `60px` icon-rail sidebar (`Sidebar.tsx#L138`), fix `StudentGroups.tsx#L233` (`sm:grid-cols-2 lg:grid-cols-3`), cap mobile drawer at `max-w-[85vw]` with Escape/focus trap, migrate `min-h-screen` to `min-h-dvh`, and tune mobile `Toaster` placement (`main.tsx#L17`).
-3. **Open [`issues.md`](issues.md) Functional Fixes:**
-   - Hide sessions belonging to `COMPLETED` or `ARCHIVED` bootcamps (`docs/issues.md#L15`).
-   - Restrict Attendance PIN generation button access exclusively to active/underway sessions (`docs/issues.md#L16`).
-   - Remove the student's row from the induction list after accept/reject returns `200` (`docs/issues.md#L17`).
-   - Fix empty page after user registration — refresh/render dashboard cleanly post-register (`docs/issues.md#L18`).
-   - Allow Division Admins to create sessions (as a backup when instructors are unavailable) in addition to approving them (`docs/issues.md#L24`).
+3. **Open [`issues.md`](issues.md) Functional Fixes (P1–P3 Remaining):**
+   - Hide sessions belonging to `COMPLETED` or `ARCHIVED` bootcamps across Instructor/Admin views.
+   - Cascade-remove bootcamp-scoped roles (especially `INSTRUCTOR`) when a bootcamp transitions to `COMPLETED`.
+   - Allow Division Admins to create sessions (as a backup when instructors are unavailable) in addition to approving them.
+   - Filter students to only see their assigned group (`GET /api/groups/bootcamp/:bootcampId` + `StudentGroups.tsx`).
+   - Replace hardcoded `StudentProgress` / `progress.service.js` weights & Group Milestones card with dynamic 4-signal scoring.
+   - Induction list UX: hide/tab out decided students after accept/reject returns `200`.
+   - Rename `"Bootcamp lifecycle"` header to `"Bootcamps"` and wrap long text in `AdminBootcamps`, `GuestApplications`, and `InstructorSessions`.
+   - Divisions UI redesign (pending user design inspirations).
+
+> [!IMPORTANT]
+> **Standing `docs/issues.md` Maintenance Rule:** Whenever issues from [`issues.md`](issues.md) are fixed and committed, **automatically remove the resolved items from `docs/issues.md`** and update the open-issues list in [`../HANDOFF.md`](../HANDOFF.md) / [`handoff.md`](handoff.md) without waiting for the user to ask.
 4. **Backend TypeScript Migration (ADR-0014):**
    - Migrate backend `src/**/*.js` → `.ts` and `tests/**/*.js` → `.ts`.
 5. **Deployment Preparation:**
