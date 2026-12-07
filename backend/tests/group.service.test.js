@@ -6,15 +6,32 @@ import {
   addMemberToGroup,
   reassignGroupLeader,
   getGroupsByBootcamp,
+  createGroupAction,
+  assignLeaderAction,
+  updateGroupAction,
 } from "../src/modules/groups/group.service.js";
 import groupRouter from "../src/modules/groups/group.routes.js";
+import enrollmentRouter from "../src/modules/enrollments/enrollment.routes.js";
 
 vi.mock("../src/config/prisma.js", () => ({
   default: {
-    group: { findMany: vi.fn().mockResolvedValue([]) },
+    group: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    },
+    groupMember: {
+      findMany: vi.fn().mockResolvedValue([]),
+      update: vi.fn(),
+    },
     enrollment: { findMany: vi.fn().mockResolvedValue([]) },
-    bootcamp: { findMany: vi.fn().mockResolvedValue([]) },
+    bootcamp: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findUnique: vi.fn(),
+    },
     userRoleAssignment: { findMany: vi.fn().mockResolvedValue([]) },
+    $transaction: vi.fn(async (ops) => Promise.all(ops)),
   },
 }));
 
@@ -269,5 +286,147 @@ describe("group.routes - GET /bootcamp/:bootcampId scope visibility (Issue 4.3)"
     expect(attempt.status).toBe(200);
     expect(attempt.body.data).toHaveLength(1);
     expect(prisma.group.findMany).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("enrollment.routes & group.service - Instructor group management (P0 #3)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prisma.enrollment.findMany.mockResolvedValue([]);
+    prisma.groupMember.findMany.mockResolvedValue([]);
+    prisma.userRoleAssignment.findMany.mockResolvedValue([]);
+  });
+
+  const runEnrollmentRoute = (bootcampId, tokenPayload, query = {}, activeRole = "INSTRUCTOR") =>
+    new Promise((resolve) => {
+      const token = jwt.sign(tokenPayload, process.env.JWT_SECRET);
+      const req = {
+        method: "GET",
+        url: `/bootcamp/${bootcampId}`,
+        headers: {
+          authorization: `Bearer ${token}`,
+          ...(activeRole ? { "x-active-role": activeRole } : {}),
+        },
+        query,
+        params: { id: bootcampId },
+        body: {},
+      };
+      const res = {
+        status: vi.fn().mockReturnThis(),
+        json: vi.fn((body) => resolve({ status: res.status.mock.calls[0]?.[0], body, err: undefined })),
+      };
+      enrollmentRouter(req, res, (err) => resolve({ err, req, res }));
+    });
+
+  test("allows bootcamp-scoped INSTRUCTOR to fetch enrolled students via GET /bootcamp/:id", async () => {
+    prisma.bootcamp.findUnique.mockResolvedValue({ id: "bc-dev-2026", divisionId: "div-dev" });
+    prisma.enrollment.findMany.mockResolvedValue([
+      { id: "enr-1", userId: "u-stu-1", bootcampId: "bc-dev-2026", status: "STUDENT" },
+    ]);
+
+    const attempt = await runEnrollmentRoute(
+      "bc-dev-2026",
+      {
+        userId: "u-inst-1",
+        roles: ["INSTRUCTOR"],
+        roleAssignments: [
+          { role: "INSTRUCTOR", scopeType: "BOOTCAMP", scopeId: "bc-dev-2026" },
+        ],
+      },
+      { status: "STUDENT" },
+      "INSTRUCTOR"
+    );
+
+    expect(attempt.err).toBeUndefined();
+    expect(attempt.status).toBe(200);
+    expect(attempt.body.data).toHaveLength(1);
+  });
+
+  test("rejects INSTRUCTOR from another bootcamp with 403 on GET /bootcamp/:id", async () => {
+    prisma.bootcamp.findUnique.mockResolvedValue({ id: "bc-other", divisionId: "div-dev" });
+
+    const attempt = await runEnrollmentRoute(
+      "bc-other",
+      {
+        userId: "u-inst-1",
+        roles: ["INSTRUCTOR"],
+        roleAssignments: [
+          { role: "INSTRUCTOR", scopeType: "BOOTCAMP", scopeId: "bc-dev-2026" },
+        ],
+      },
+      { status: "STUDENT" },
+      "INSTRUCTOR"
+    );
+
+    expect(attempt.err).toBeDefined();
+    expect(attempt.err.status).toBe(403);
+  });
+
+  test("createGroupAction for staff creates group with selected students without adding instructor as leader", async () => {
+    prisma.group.create.mockImplementation(async ({ data }) => ({
+      id: "grp-new",
+      bootcampId: data.bootcampId,
+      name: data.name,
+      members: data.members?.create || [],
+    }));
+
+    const created = await createGroupAction({
+      bootcampId: "bc-dev-2026",
+      name: "Squad Alpha",
+      creatorId: "u-inst-1",
+      isStaff: true,
+      memberIds: ["u-stu-1", "u-stu-2"],
+      leaderId: "u-stu-1",
+    });
+
+    const createCall = prisma.group.create.mock.calls[0][0];
+    const memberCreates = createCall.data.members?.create || [];
+    expect(memberCreates.some((m) => m.userId === "u-inst-1")).toBe(false);
+    expect(memberCreates).toEqual([
+      { userId: "u-stu-1", isLeader: true },
+      { userId: "u-stu-2", isLeader: false },
+    ]);
+    expect(created.name).toBe("Squad Alpha");
+  });
+
+  test("assignLeaderAction updates isLeader via reassignGroupLeader without error", async () => {
+    prisma.group.findUnique
+      .mockResolvedValueOnce({
+        id: "grp-1",
+        bootcampId: "bc-dev-2026",
+        members: [
+          { id: "gm-1", userId: "u-stu-1", isLeader: true },
+          { id: "gm-2", userId: "u-stu-2", isLeader: false },
+        ],
+      })
+      .mockResolvedValueOnce({
+        id: "grp-1",
+        bootcampId: "bc-dev-2026",
+        members: [
+          { id: "gm-1", userId: "u-stu-1", isLeader: false },
+          { id: "gm-2", userId: "u-stu-2", isLeader: true },
+        ],
+      });
+
+    const updated = await assignLeaderAction({
+      groupId: "grp-1",
+      newLeaderId: "u-stu-2",
+      actorId: "u-inst-1",
+    });
+
+    expect(prisma.groupMember.update).toHaveBeenCalledTimes(2);
+    expect(updated.members.find((m) => m.userId === "u-stu-2").isLeader).toBe(true);
+  });
+
+  test("updateGroupAction renames group and rejects empty name", async () => {
+    prisma.group.findUnique.mockResolvedValue({ id: "grp-1", name: "Old Name" });
+    prisma.group.update.mockResolvedValue({ id: "grp-1", name: "Renamed Squad", members: [] });
+
+    await expect(updateGroupAction({ groupId: "grp-1", name: "   " })).rejects.toThrow(
+      "Group name is required"
+    );
+
+    const updated = await updateGroupAction({ groupId: "grp-1", name: "Renamed Squad" });
+    expect(updated.name).toBe("Renamed Squad");
   });
 });

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   createGroup,
+  updateGroup,
   getGroupsByBootcamp,
   assignLeader,
   addMember,
@@ -42,6 +43,9 @@ router.get(
   requireBootcampVisibility,
   getGroupsByBootcamp
 );
+
+// Update group details
+router.put("/:id", authGuard, updateGroup);
 
 // Assign or transfer group leader
 router.put("/:id/leader", authGuard, assignLeader);

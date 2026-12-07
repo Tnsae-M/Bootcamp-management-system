@@ -129,7 +129,64 @@ export const designateGroupLeader = reassignGroupLeader;
 
 // ─── Prisma Database Operations ──────────────────────────────────────────────
 
-export const createGroupAction = async ({ bootcampId, name, creatorId }) => {
+export const createGroupAction = async ({
+  bootcampId,
+  name,
+  creatorId,
+  isStaff = false,
+  memberIds = [],
+  leaderId = null,
+}) => {
+  const trimmedName = String(name || "").trim();
+  if (!bootcampId || !trimmedName) {
+    throw buildError("bootcampId and group name are required", 400);
+  }
+
+  if (isStaff) {
+    const uniqueMemberIds = [...new Set((Array.isArray(memberIds) ? memberIds : []).filter(Boolean))];
+    if (uniqueMemberIds.length > 8) {
+      throw buildError("Group capacity cannot exceed 8 members", 400);
+    }
+
+    if (uniqueMemberIds.length > 0) {
+      const existingInBootcamp = await prisma.groupMember.findMany({
+        where: {
+          userId: { in: uniqueMemberIds },
+          group: { bootcampId },
+        },
+        select: { userId: true },
+      });
+      if (existingInBootcamp.length > 0) {
+        throw buildError("One or more selected students already belong to a group in this bootcamp", 409);
+      }
+    }
+
+    const effectiveLeaderId =
+      leaderId && uniqueMemberIds.includes(leaderId)
+        ? leaderId
+        : uniqueMemberIds[0] || null;
+
+    return await prisma.group.create({
+      data: {
+        bootcampId,
+        name: trimmedName,
+        ...(uniqueMemberIds.length > 0
+          ? {
+              members: {
+                create: uniqueMemberIds.map((uid) => ({
+                  userId: uid,
+                  isLeader: uid === effectiveLeaderId,
+                })),
+              },
+            }
+          : {}),
+      },
+      include: {
+        members: { include: { user: true } },
+      },
+    });
+  }
+
   const existingMemberships = await prisma.groupMember.findMany({
     where: { userId: creatorId, group: { bootcampId } },
     include: { group: true },
@@ -137,7 +194,7 @@ export const createGroupAction = async ({ bootcampId, name, creatorId }) => {
 
   const formed = formGroup({
     bootcampId,
-    name,
+    name: trimmedName,
     creatorId,
     existingGroupMemberships: existingMemberships.map((m) => ({
       userId: m.userId,
@@ -156,6 +213,24 @@ export const createGroupAction = async ({ bootcampId, name, creatorId }) => {
         },
       },
     },
+    include: {
+      members: { include: { user: true } },
+    },
+  });
+};
+
+export const updateGroupAction = async ({ groupId, name }) => {
+  const trimmedName = String(name || "").trim();
+  if (!trimmedName) {
+    throw buildError("Group name is required", 400);
+  }
+
+  const existing = await prisma.group.findUnique({ where: { id: groupId } });
+  if (!existing) throw buildError("Group not found", 404);
+
+  return await prisma.group.update({
+    where: { id: groupId },
+    data: { name: trimmedName },
     include: {
       members: { include: { user: true } },
     },
@@ -194,8 +269,8 @@ export const assignLeaderAction = async ({ groupId, newLeaderId, actorId }) => {
   if (!group) throw buildError("Group not found", 404);
 
   const updatedMembers = designateGroupLeader({
-    members: group.members,
-    newLeaderId,
+    currentMembers: group.members,
+    newLeaderUserId: newLeaderId,
     actorId,
     isInstructorOrAdmin: true,
   });

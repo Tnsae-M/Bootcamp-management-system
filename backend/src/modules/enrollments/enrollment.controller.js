@@ -23,9 +23,13 @@ export const apply = async (req, res, next) => {
 
 export const getBootcampEnrollments = async (req, res, next) => {
   try {
+    let statusFilter = req.query.status;
+    if (req.instructorRosterOnly) {
+      statusFilter = statusFilter === "INDUCTED" ? "INDUCTED" : "STUDENT";
+    }
     const enrollments = await enrollmentService.getBootcampEnrollments(
       req.params.id,
-      req.query.status
+      statusFilter
     );
     return res.status(200).json({
       success: true,
